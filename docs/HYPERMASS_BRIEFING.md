@@ -31,6 +31,7 @@ Companion documents in `docs/`:
 
 | Document | Use it for |
 |---|---|
+| `HANDOFF.md` | Taking over the project: current state, where everything is, running and changing it, open work, decisions on record |
 | `CHANGELOG.md` | Every change in date order, by release and PR, reconstructed from the Git history |
 | `MAINTAINERS.md` | The code-level reference: file by file, with the long incident write-ups |
 | `engine_api.md` | The engine REST API for orchestrator authors |

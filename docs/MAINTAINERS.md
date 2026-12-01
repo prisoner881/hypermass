@@ -20,6 +20,8 @@ in which Hypermass differs from Amass v5, why, and what changing it would
 affect; it also holds the working conventions, policies, open work and the
 remaining scope plan. Read it before changing anything.
 `docs/CHANGELOG.md` lists every change in date order, by release and PR.
+`docs/HANDOFF.md` is the starting point for someone taking over the
+project: current state, environment, routine, open work and decisions.
 
 Everything here was verified against the code at the time of writing.
 Where a claim comes from a production measurement rather than the source,
