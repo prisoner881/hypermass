@@ -75,6 +75,11 @@ pgBouncer). The Go deadline stays 90 s. The summary log adds
 `slowest_chunk` for tuning. *Why:* seen on the dashboard as `requeue
 (walk)`; the operator chose 90 s (briefing §4.5).
 
+**PR #38 (12-01) — `docs/HANDOFF.md`.** A handoff document for whoever
+takes over: current state, where everything is, the operator's routine,
+the workflow, work in flight and waiting to be verified, open proposals,
+and the decisions on record.
+
 ---
 
 ## Hypermass 1.1 (`hypermass-1.1`, 2026-10-15 → 11-05)
