@@ -31,7 +31,7 @@ State as of **2026-12-03**: release `hypermass-v1.2.0` (`6d8df82b`) on `hypermas
 | GitHub default branch | `hypermass-1.2` (set 2026-12-03) |
 | Releases | `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
 | Open pull requests | none |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the release tag `#hypermass-v1.2.0` |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.0` to stay on the release) |
 | Last verified run | session `855e8c69…` (2026-11-26) on the 1.2 build before PR #37; see section 6 |
 
 ---
@@ -73,7 +73,7 @@ State as of **2026-12-03**: release `hypermass-v1.2.0` (`6d8df82b`) on `hypermas
 |---|---|
 | Clone | `~/hypermass` |
 | Compose directory | `~/amass-docker-compose`: `compose.yaml`, `config/` (the real `config.yaml` and `datasources.yaml`), `data/`, `logs/`, `report/`, and the working copies of the scripts |
-| Services | `engine`, `enum` (built from GitHub), `postal` (libpostal), `syslog`. The `assetdb` service in `compose.yaml` is **not used** |
+| Services | `engine`, `enum` (built from GitHub), `postal` (libpostal), `syslog`. No database container: the engine uses the standalone server below |
 | Database | PostgreSQL at `192.168.1.125:5432`, database `assetdb` (asset-db schema plus `public.companies`, `public.domains`, `public.public_suffix_list` and the reporting functions) |
 | SQL client | pgAdmin 4 on a Windows workstation |
 | Engine | `nofile` raised to 8192 in `compose.yaml` (required; briefing §4.1) |
@@ -126,9 +126,9 @@ sudo python3 ./dashboard.py                        # live view of the running se
 sudo docker compose build --no-cache engine enum
 sudo docker compose up -d --force-recreate engine
 ```
-`compose.yaml` pins the release tag, so a rebuild picks up changes merged
-to the branch only after both `build:` lines point at `#hypermass-1.2` or
-a newer tag. `--no-cache` matters: without it Docker may reuse a cached copy of the
+`compose.yaml` builds from the `hypermass-1.2` branch, so a rebuild takes
+whatever has been merged there, including changes made after the last
+release. `--no-cache` matters: without it Docker may reuse a cached copy of the
 branch. Confirm the build with the engine's start-up line:
 ```bash
 L=$(sudo find logs/amass -name '*.log' -mmin -330)

@@ -35,6 +35,11 @@ changelog describe the released state: the `hypermass-v1.2.0` tag, the
 operator's `compose.yaml` pinned to it, and `hypermass-1.2` as GitHub's
 default branch.
 
+**PR #41 (12-03) — docs: build ref and database.** Corrects PR #40: the
+operator's `compose.yaml` builds from the `hypermass-1.2` branch, not the
+release tag. Also records that the Compose stack no longer has the unused
+`assetdb` service; the engine uses a standalone PostgreSQL server.
+
 ---
 
 ## Hypermass 1.2 (`hypermass-v1.2.0`, 2026-11-24 → 12-03)
