@@ -88,6 +88,7 @@ where the context is obvious (`support/portscan.go` means
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. The operator's `compose.yaml` builds from it. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.0` | Release 1.2 tag, on `hypermass-1.2` (2026-12-03). Includes everything from 1.1. |
 | `hypermass-v1.0.0` | Release 1.0 tag, on `5041be70`. |
 | `sd-freeze-2026-09-10` | Last known-good state of the pre-release era. |
 
@@ -1612,8 +1613,8 @@ SiteDossier fail silently and still mark; `engine_api.md` gives the wrong
 `-timeout` default (it is 30 minutes) and says the resolver variables are
 read only by the CLI (the engine reads them).
 
-**Planned:** scope Phases 2–4 (7.11); release tags for 1.1 and 1.2 when
-the operator decides (notes from `CHANGELOG.md`).
+**Planned:** scope Phases 2–4 (7.11); the next release when the operator
+decides (notes from `CHANGELOG.md`).
 
 **Unmerged work** (lived only on an earlier clone of the assistant's; ask
 before reviving): `feat/resolver-per-ns-ceiling` (raises the resolve

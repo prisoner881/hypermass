@@ -2052,8 +2052,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   numbers.
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
-  `https://github.com/prisoner881/hypermass.git#service-detection`, or pin
-  a release with `#hypermass-v1.0.0`. Use the same ref for `enum` and
+  `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
+  a release with `#hypermass-v1.2.0`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2061,10 +2061,10 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   banner and visualisations. Rebranding those is a separate, small patch.
 - Older fork tags: `sd-freeze-2026-09-10`, the last known-good
   `service-detection` before the active-proxy merge work.
-- **1.1 is not tagged yet.** `hypermass-1.1` is the development branch.
-  When it is released, tag `hypermass-v1.1.0` on its head and write the
-  notes from Part 13. Until then, build from the branch ref
-  (`…/hypermass.git#hypermass-1.1`).
+- **Hypermass 1.2** is tag `hypermass-v1.2.0` (annotated) on
+  `hypermass-1.2`, released 2026-12-03. 1.1 was never tagged: its changes
+  (Part 13) ship in 1.2, whose release notes list everything since
+  `hypermass-v1.0.0` (PRs #11–#39).
 
 ---
 
