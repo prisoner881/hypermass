@@ -40,8 +40,8 @@ Companion documents in `docs/`:
 
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
-`engine/plugins/support/portscan.go`). State as of `hypermass-1.2` at
-`01b6e26b` (PR #35).
+`engine/plugins/support/portscan.go`). State as of release
+`hypermass-v1.2.0` (`6d8df82b`).
 
 ---
 
@@ -74,7 +74,7 @@ where the context is obvious (`support/portscan.go` means
   the engine REST API (not `oam_enum`).
 - **Development and testing:** the operator's single host. Docker Compose
   in `~/amass-docker-compose` builds `engine` and `enum` from the
-  `hypermass-1.2` branch on GitHub and runs libpostal (`postal`) and
+  `hypermass-v1.2.0` release tag on GitHub and runs libpostal (`postal`) and
   syslog. The database is the PostgreSQL server named in `config.yaml`
   (the `assetdb` service in `compose.yaml` is not used). Enumerations are
   queued by `enum-companies.py` (section 10.9).
@@ -85,7 +85,7 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. The operator's `compose.yaml` builds from it. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch. Released as `hypermass-v1.2.0`, which the operator's `compose.yaml` builds. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
 | `hypermass-v1.2.0` | Release 1.2 tag, on `hypermass-1.2` (2026-12-03). Includes everything from 1.1. |

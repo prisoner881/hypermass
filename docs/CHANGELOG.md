@@ -28,10 +28,20 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
+## After 1.2.0 (on `hypermass-1.2`, not yet released)
+
+**PR #40 (12-03) — docs after the release.** The handoff, briefing and
+changelog describe the released state: the `hypermass-v1.2.0` tag, the
+operator's `compose.yaml` pinned to it, and `hypermass-1.2` as GitHub's
+default branch.
+
+---
+
 ## Hypermass 1.2 (`hypermass-v1.2.0`, 2026-11-24 → 12-03)
 
-Branched from `hypermass-1.1` at `f4e002e3` (PR #32). The operator's
-`compose.yaml` builds `engine` and `enum` from this branch.
+Branched from `hypermass-1.1` at `f4e002e3` (PR #32). Released as the
+annotated tag `hypermass-v1.2.0` on `6d8df82b`, with a GitHub release
+"Hypermass 1.2" whose notes cover everything since 1.0.
 
 **PR #33 (11-24) — session-end sweep: batched query restored; wappalyzergo
 v0.3.11.**
