@@ -21,14 +21,14 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2 | `hypermass-1.2` (active) | 2026-11-24 → | #33 → |
-| 1.1 | `hypermass-1.1` (untagged) | 2026-10-15 → 11-05 | #11–#32 |
+| 1.2 | `hypermass-v1.2.0` on `hypermass-1.2` (released 2026-12-03; includes 1.1) | 2026-11-24 → 12-03 | #33–#39 |
+| 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
 
 ---
 
-## Hypermass 1.2 (`hypermass-1.2`, from 2026-11-24)
+## Hypermass 1.2 (`hypermass-v1.2.0`, 2026-11-24 → 12-03)
 
 Branched from `hypermass-1.1` at `f4e002e3` (PR #32). The operator's
 `compose.yaml` builds `engine` and `enum` from this branch.
@@ -79,6 +79,9 @@ pgBouncer). The Go deadline stays 90 s. The summary log adds
 takes over: current state, where everything is, the operator's routine,
 the workflow, work in flight and waiting to be verified, open proposals,
 and the decisions on record.
+
+**PR #39 (12-03) — release 1.2.** Docs record the `hypermass-v1.2.0`
+release. Tagged on the merge.
 
 ---
 

@@ -29,7 +29,7 @@ State as of **2026-12-01**: `hypermass-1.2` at `66c80025` (PR #37).
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | GitHub default branch | still `hypermass-1.1` (changing it to `hypermass-1.2` is the operator's call) |
-| Tags | `hypermass-v1.0.0` (`5041be70`); 1.1 and 1.2 untagged |
+| Releases | `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
 | Open pull requests | none |
 | Build in use | the operator's Compose stack builds `engine` and `enum` from `hypermass-1.2` |
 | Last verified run | session `855e8c69…` (2026-11-26) on the 1.2 build before PR #37; see section 6 |
@@ -257,8 +257,10 @@ end-work; RDAP re-querying answers that store nothing. Ask before fixing.
 - **Seed name match** (a registrant named like a seed domain counts as
   owner; would fix Mailchimp's networks being read as foreign): **on
   hold** by the operator; raise it with Phase 3.
-- **Release tags** for 1.1 and 1.2 (`hypermass-v1.1.0`, …) when the
-  operator decides; notes from `CHANGELOG.md`.
+- **The next release** (`hypermass-v1.2.1` or `v1.3.0`) when the operator
+  decides: annotated tag on the branch head, a GitHub release with notes
+  since the previous tag, grouped by area with PR numbers and upgrade
+  notes (MAINTAINERS Part 12).
 
 ### 7.4 Work that exists outside the repository
 
