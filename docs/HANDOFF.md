@@ -15,7 +15,7 @@ there instead of repeating it.
 3. `docs/CHANGELOG.md` when you need the history of a change.
 4. `docs/MAINTAINERS.md` for file-level detail and incident write-ups.
 
-State as of **2026-12-01**: `hypermass-1.2` at `66c80025` (PR #37).
+State as of **2026-12-03**: release `hypermass-v1.2.0` (`6d8df82b`) on `hypermass-1.2`.
 
 ---
 
@@ -25,13 +25,13 @@ State as of **2026-12-01**: `hypermass-1.2` at `66c80025` (PR #37).
 |---|---|
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
-| Active branch | `hypermass-1.2` at `66c80025` (2026-11-26, PR #37) |
+| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.0` (`6d8df82b`) |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
-| GitHub default branch | still `hypermass-1.1` (changing it to `hypermass-1.2` is the operator's call) |
+| GitHub default branch | `hypermass-1.2` (set 2026-12-03) |
 | Releases | `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
 | Open pull requests | none |
-| Build in use | the operator's Compose stack builds `engine` and `enum` from `hypermass-1.2` |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the release tag `#hypermass-v1.2.0` |
 | Last verified run | session `855e8c69…` (2026-11-26) on the 1.2 build before PR #37; see section 6 |
 
 ---
@@ -126,7 +126,9 @@ sudo python3 ./dashboard.py                        # live view of the running se
 sudo docker compose build --no-cache engine enum
 sudo docker compose up -d --force-recreate engine
 ```
-`--no-cache` matters: without it Docker may reuse a cached copy of the
+`compose.yaml` pins the release tag, so a rebuild picks up changes merged
+to the branch only after both `build:` lines point at `#hypermass-1.2` or
+a newer tag. `--no-cache` matters: without it Docker may reuse a cached copy of the
 branch. Confirm the build with the engine's start-up line:
 ```bash
 L=$(sudo find logs/amass -name '*.log' -mmin -330)
