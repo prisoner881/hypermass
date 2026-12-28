@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.0` (`6d8df82b`).
+`hypermass-v1.2.1`.
 
 ---
 
@@ -85,9 +85,11 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0` and `hypermass-v1.2.1`. |
+| `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.1` | Release 1.2.1 tag, on the merge of PR #42 in `hypermass-1.2` (2026-12-28). |
 | `hypermass-v1.2.0` | Release 1.2 tag, on `hypermass-1.2` (2026-12-03). Includes everything from 1.1. |
 | `hypermass-v1.0.0` | Release 1.0 tag, on `5041be70`. |
 | `sd-freeze-2026-09-10` | Last known-good state of the pre-release era. |
@@ -108,6 +110,8 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   caps, wappalyzergo 0.3.8.
 - **1.2 (Nov 24 –):** the session-end sweep's batched query restored,
   wappalyzergo 0.3.11, operator tools in `utility/`.
+- **1.2.1 (Dec 28):** Grep.App moved to its official
+  interface.
 
 ### 1.4 People and roles
 
@@ -582,9 +586,9 @@ month.
 
 **Applied to:** URLScan, HackerTarget, crt.sh, CertSpotter,
 SubdomainCenter, DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC,
-Prospeo, RDAP, WHOIS, GLEIF. **Not yet:** CommonCrawl, DNSHistory,
-SiteDossier, and stock BinaryEdge, Chaos, LeakIX, SecurityTrails,
-VirusTotal, ZETAlytics, Grep.App, Aviato.
+Prospeo, Grep.App (1.2.1), RDAP, WHOIS, GLEIF. **Not yet:** CommonCrawl,
+DNSHistory, SiteDossier, and stock BinaryEdge, Chaos, LeakIX, SecurityTrails,
+VirusTotal, ZETAlytics, Aviato.
 
 **Impact of changing it:** any new or modified source must follow the
 rule, and must decide carefully what counts as an answer (an empty 200 is
@@ -641,6 +645,16 @@ and passive DNS find names no other source has.
   non-2xx or empty page. A blocked source used 19 rate-limiter tokens per
   seed for nothing and throttled the FQDN pipeline. They still mark every
   lookup and log nothing when they stop.
+- **Grep.App** (1.2.1): asked the website's own search address, which
+  answers programs with a browser check (429), so it found nothing. It now
+  uses the official interface, `https://mcp.grep.app/` (MCP over HTTP, no
+  key): one `searchGitHub` call per apex, at most 10 files, no paging, so
+  its email addresses are a **sample**. Failures arrive as HTTP 200
+  (`isError` or a top-level `error`) and are not answers. A rate-limit
+  answer pauses the plugin for 1 minute and the lookup is tried once more;
+  the limit does not appear to be per IP (fresh IPs were refused on their
+  first request). A search that times out (504, or no reply in 15 s) is
+  tried once more after 5 s. It sends a program User-Agent, like URLScan.
 - **Removed from the plugin list:** PassiveTotal (1.0, PR #10: it never
   sent a request, and the API went to Microsoft with RiskIQ), and
   **Wayback, Bing and DuckDuckGo** (09-17, no recorded reason; their
@@ -1636,6 +1650,7 @@ provider-ASN list (policy says no).
 | FQDN | gate | OSINT bypass, before the first position ≥ 20 |
 | FQDN | 22 | AlienVault, CertSpotter, crt.sh |
 | FQDN | 23 | DNSRepo |
+| FQDN | 24 | Grep.App |
 | FQDN | 25 | SubdomainCenter, HackerTarget, DNSDumpster, URLScan, CommonCrawl, IP-THC |
 | FQDN | 29 | Prospeo |
 | FQDN | 34, 36, 37 | DNSHistory, RapidDNS, SiteDossier |
@@ -1668,6 +1683,7 @@ provider-ASN list (policy says no).
 | `MaxRecordsPerLocation` | 25 | `support/shared_location.go` | 7.7 |
 | `BrokenReverseZoneFailures` / `BrokenForwardZoneNames` | 5 / 10 | `support/reverse_dns.go` | 8.3 |
 | DNS attempts | 6 | `support/resolvers.go` | 8.2 |
+| `grepAppRateLimitWait` / `grepAppTimeoutWait` | 1 min / 5 s | `api/grepapp.go` | 6.3 |
 | `storeItemTimeout` | 15 s | `support/database.go` | 9.3 |
 | `detachedWriteTimeout` | 5 min | `sessions/write_guard.go` | 9.2 |
 | Proxy dial timeout | 6 s | `internal/net/active_egress.go` | 5 |

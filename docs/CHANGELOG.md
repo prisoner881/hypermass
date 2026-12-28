@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.1, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
 | 1.2 | `hypermass-v1.2.0` on `hypermass-1.2` (released 2026-12-03; includes 1.1) | 2026-11-24 → 12-03 | #33–#39 |
 | 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
@@ -28,7 +29,31 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## After 1.2.0 (on `hypermass-1.2`, not yet released)
+## Hypermass 1.2.1 (`hypermass-v1.2.1`, 2026-12-28)
+
+Built on branch `hypermass-1.2.1` and merged into `hypermass-1.2`. It also
+contains the documentation PRs #40 and #41 below. The annotated tag
+`hypermass-v1.2.1` is on the merge commit of PR #42; plain `v1.2.1` is an old upstream Amass tag.
+
+**PR #42 (12-28) — Grep.App: use the official interface; failures
+unmarked.**
+- The plugin asked `grep.app/api/search`, the website's own search
+  address, which answers programs with a browser check (HTTP 429). It
+  found nothing. It now sends one `searchGitHub` call per domain to
+  `https://mcp.grep.app/` (MCP over HTTP; free, no key).
+- An answer holds at most 10 files and there is no paging, so the page
+  loop is gone and the addresses are a sample.
+- Grep.App reports failures, its rate limit included, with HTTP 200. They
+  are recognized, logged and leave the domain unmarked; before, every
+  lookup was marked and a failure hid the domain for the whole TTL.
+- A rate-limit answer pauses the plugin's searches for one minute, and
+  the lookup is tried once more. The limit does not appear to be per IP.
+- A search that times out (HTTP 504, or no reply within the client's 15 s)
+  is tried once more after 5 seconds. In a test, 4 of 10 no-match
+  searches got no usable reply.
+- The request sends a program User-Agent instead of the browser-style one.
+- *Why:* the source had been silently dead (briefing §6.3, MAINTAINERS
+  4.13).
 
 **PR #40 (12-03) — docs after the release.** The handoff, briefing and
 changelog describe the released state: the `hypermass-v1.2.0` tag, the

@@ -778,8 +778,8 @@ silent. That is how URLScan went dark for two weeks unnoticed (4.10).
 **These lines go to the engine log, not the enum logs (9.1).**
 
 Applied to: URLScan, HackerTarget, crt.sh, CertSpotter, SubdomainCenter,
-DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, and RDAP,
-WHOIS and GLEIF (4.11). Plugin specifics:
+DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, Grep.App
+(4.13), and RDAP, WHOIS and GLEIF (4.11). Plugin specifics:
 
 - **HackerTarget:** the "API count exceeded" notice (plain text, status
   200) is a failure. Other plain-text replies are still taken as the
@@ -792,7 +792,7 @@ WHOIS and GLEIF (4.11). Plugin specifics:
 
 Not yet converted, so still marking on every lookup: BinaryEdge, Chaos,
 LeakIX, SecurityTrails, VirusTotal, ZETAlytics, CommonCrawl, SiteDossier,
-DNSHistory, Grep.App, Aviato.
+DNSHistory, Aviato.
 
 ## 4.9 `api/prospeo.go` (current Prospeo API)
 
@@ -829,8 +829,8 @@ succeeds. That lookup is left unmarked and retried in a later session.
 
 URLScan requests send `User-Agent: OWASP-Amass/5
 (+https://github.com/owasp-amass/amass)` and `Accept: application/json`;
-every other plugin sends Amass's default Chrome User-Agent
-(`internal/net/http`).
+Grep.App sends the same User-Agent (4.13), and every other plugin sends
+Amass's default Chrome User-Agent (`internal/net/http`).
 
 **Why.** urlscan.io answers API requests that claim to be a browser with
 HTTP 429 *before it checks the key*. Nothing reaches the key's quota or
@@ -874,6 +874,51 @@ The same rule as 4.8, with each source's notion of "answered":
 `query()` starts with `lastid` empty and loops only `for lastid != ""`.
 There is also nothing to fix it against: RiskIQ's PassiveTotal API went
 to Microsoft with RiskIQ.
+
+## 4.13 `api/grepapp.go` (Grep.App's official interface)
+
+FQDN pipeline, position 24, 16 instances, `Transforms: Identifier`,
+`HasSLDInScope`-gated. Finds email addresses at a scope domain in public
+GitHub code.
+
+**Why it changed (1.2.1).** The plugin asked `grep.app/api/search`, the
+website's own search address, which answers programs with a browser check
+(HTTP 429). It got nothing, and marked every domain anyway. Do not work
+around that check: grep.app has an interface for programs,
+`https://mcp.grep.app/` (MCP over HTTP; free, no key).
+
+- **Request:** one `POST` per domain, JSON-RPC `tools/call` of
+  `searchGitHub` with the email pattern and `useRegexp`. No session or
+  initialize call. `Accept` must list both `application/json` and
+  `text/event-stream`, so it replaces Amass's default. The User-Agent is
+  `OWASP-Amass/5 (+https://github.com/owasp-amass/amass)`, not the
+  browser-style default: this interface is for programs.
+- **Answer:** an event stream (or plain JSON) whose
+  `result.content[].text` holds one matching file each. At most 10 files
+  and no paging: the addresses are a sample.
+- **Failures arrive as HTTP 200:** `isError` in `result`, or a top-level
+  `error`. These, a body without a result and one that does not decode
+  leave the domain unmarked (4.8). No matches is an answer: one text,
+  `No results found for your query.`, with `isError` false.
+- **Rate limit:** one request per 2 s; the 4th search in about 4 s was
+  refused. The refusal's text contains `Too Many R`, cut short. It, or an
+  HTTP 429, pauses the searches of all instances for 1 minute
+  (`grepAppRateLimitWait`), and the refused lookup is tried once more.
+  The limit does not appear to be per IP: fresh IPs were refused on their
+  first request. Separate egress IPs may therefore not help, and a refusal
+  does not mean that this engine sent too much.
+- **Timeouts:** 4 of 10 no-match searches got no usable reply after about
+  15 s (the one inspected was an HTTP 504), and repeats often answered. A
+  504 is retried once after 5 s (`grepAppTimeoutWait`). So is a client
+  timeout: the session's General client stops waiting for headers at 15 s
+  too, so it can give up just before the 504 arrives. A lookup is retried
+  at most once in all, whatever failed; a second failure leaves the domain
+  unmarked.
+
+Tests: `grepapp_test.go` and the Grep.App cases in `lookup_mark_test.go`,
+all with canned answers. A live check on 2026-12-28 saw an answer, the
+rate limit followed by a successful second try, the no-match text, and one
+HTTP 504 after 15 s (before the 504 retry existed).
 
 ---
 
@@ -2053,7 +2098,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.0`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.1`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2065,6 +2110,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `hypermass-1.2`, released 2026-12-03. 1.1 was never tagged: its changes
   (Part 13) ship in 1.2, whose release notes list everything since
   `hypermass-v1.0.0` (PRs #11–#39).
+- **Hypermass 1.2.1** is `hypermass-1.2` after PR #42 (2026-12-28): the
+  Grep.App fix (4.13). Its annotated tag is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
 
 ---
 
