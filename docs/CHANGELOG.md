@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.1, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.2, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,11 +21,37 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
 | 1.2 | `hypermass-v1.2.0` on `hypermass-1.2` (released 2026-12-03; includes 1.1) | 2026-11-24 → 12-03 | #33–#39 |
 | 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
+
+---
+
+## Hypermass 1.2.2 (`hypermass-v1.2.2`, 2026-12-28)
+
+Built on branch `hypermass-1.2.2` and merged into `hypermass-1.2` by PR
+#43. The annotated tag `hypermass-v1.2.2` belongs on that merge commit.
+
+**PR #43 (12-28) — SiteDossier repaired; DNSHistory's closure is a
+failure; DNSRepo no longer loaded.**
+- **SiteDossier** asked for `/parentdomain/<domain>/1`, `/2` and so on,
+  which do not exist (HTTP 403), so every lookup failed on its first
+  request. The first page has no number and the next ones are `/101`,
+  `/201`. The plugin follows them while the page links to the next one.
+- It now sends one request per minute, as the site's robots.txt asks (was
+  one per 4 s), waits up to 2 minutes for an answer, fetches one domain at
+  a time and reads at most 10 pages (1,000 names) per domain.
+- **DNSHistory** is closed ("taking a hiatus") and redirects every page to
+  its home page. That looked like "no results"; it is now a failure.
+- Both follow the lookup rule: a failed lookup is logged and leaves the
+  domain unmarked. They used to mark every lookup.
+- **DNSRepo** is no longer loaded. It moved to dnsarchive.net, where the
+  API is paid-only and the website's search does not allow bots.
+- *Why:* a live check of the three sources on 2026-12-28 (briefing §6.3,
+  MAINTAINERS 4.14, 4.15).
 
 ---
 

@@ -778,8 +778,8 @@ silent. That is how URLScan went dark for two weeks unnoticed (4.10).
 **These lines go to the engine log, not the enum logs (9.1).**
 
 Applied to: URLScan, HackerTarget, crt.sh, CertSpotter, SubdomainCenter,
-DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, Grep.App
-(4.13), and RDAP, WHOIS and GLEIF (4.11). Plugin specifics:
+DNSDumpster, AlienVault, RapidDNS, IP-THC, Prospeo, Grep.App (4.13),
+SiteDossier (4.14), DNSHistory (4.15), and RDAP, WHOIS and GLEIF (4.11). Plugin specifics:
 
 - **HackerTarget:** the "API count exceeded" notice (plain text, status
   200) is a failure. Other plain-text replies are still taken as the
@@ -787,12 +787,11 @@ DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, Grep.App
   the quota.
 - **CertSpotter:** pages fetched before a failed page are stored; the
   next session fetches the whole list again.
-- **DNSRepo:** a non-200 or undecodable API response moves on to the next
+- **DNSRepo** (not loaded since 1.2.2, 4.16): a non-200 or undecodable API response moves on to the next
   key and then the public page.
 
 Not yet converted, so still marking on every lookup: BinaryEdge, Chaos,
-LeakIX, SecurityTrails, VirusTotal, ZETAlytics, CommonCrawl, SiteDossier,
-DNSHistory, Aviato.
+LeakIX, SecurityTrails, VirusTotal, ZETAlytics, CommonCrawl, Aviato.
 
 ## 4.9 `api/prospeo.go` (current Prospeo API)
 
@@ -919,6 +918,47 @@ Tests: `grepapp_test.go` and the Grep.App cases in `lookup_mark_test.go`,
 all with canned answers. A live check on 2026-12-28 saw an answer, the
 rate limit followed by a successful second try, the no-match text, and one
 HTTP 504 after 15 s (before the 504 retry existed).
+
+## 4.14 `scrape/sitedossier.go` (real page addresses, 1.2.2)
+
+FQDN pipeline, position 37, `HasSLDInScope`-gated.
+
+- **Addresses:** the first page is `/parentdomain/<domain>`; the next are
+  `/101`, `/201`, ... (100 names each). The plugin asked for `/1`, which
+  the site answers with 403, so every lookup failed at once.
+- **When it stops:** at a page without a link to the next one, or after
+  10 pages (`siteDossierMaxPages`), which is logged and still marked.
+- **Outcome (4.8):** a 404 on the first page is an answer (unknown
+  domain). Any other failure, and a page without one name of the domain,
+  leaves the domain unmarked; names from earlier pages are kept.
+- **Pacing:** one request per minute, from the site's robots.txt. A
+  caching proxy may enforce the same delay and hold a request, so the
+  plugin waits up to 2 minutes. The General client gives up on response
+  headers after 15 s whatever the context says; `patientClient` is a copy
+  without that limit.
+- **One domain at a time** (`turn`), and 10 pages: `oam_enum` starts the
+  session-end work after 30 minutes without a finished work item.
+  Interleaved, several large domains would all finish late.
+- **Cost:** at least one minute per scope domain per session (outside the
+  TTL), during which that domain's HTTP probing waits. Discovered names
+  are not affected (6.5).
+
+## 4.15 `scrape/dnshistory.go` (closed site, 1.2.2)
+
+The site is on a "hiatus": every page redirects (301) to the home page,
+HTTP 200. `refuseHomePage` turns a redirect to a home page into a failure
+and follows any other. A 404 after the first page is taken as the end of
+the list; how the site ends its pagination could not be checked. The
+plugin stays loaded for when the site returns.
+
+Tests for both: `scrape/paging_test.go`, with canned answers.
+
+## 4.16 DNSRepo — not loaded
+
+`api.NewDNSRepo` is commented out in `load.go` since 1.2.2; `dnsrepo.go`
+and its tests stay in the tree. The service moved to dnsarchive.net, where
+the API is paid-only and the website's search does not allow bots. The old
+address redirects to the new home page and drops the domain.
 
 ---
 
@@ -1384,6 +1424,8 @@ nil || StatusCode outside 2xx`, and additionally break when a page
 scrapes zero names (blocked, empty, or past the end). A blocked source
 now costs one request, not nineteen, and fails visibly. Does not unban a
 blocked IP — that needs the scanning to stop and reputation to recover.
+Since 1.2.2 (4.14, 4.15): SiteDossier's 403s also came from page numbers
+that do not exist, and both plugins leave a failed lookup unmarked.
 
 ## 7.7 DNS lookups retried 10 times (`support/resolvers.go`)
 
@@ -2098,7 +2140,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.1`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.2`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2112,6 +2154,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `hypermass-v1.0.0` (PRs #11–#39).
 - **Hypermass 1.2.1** is `hypermass-1.2` after PR #42 (2026-12-28): the
   Grep.App fix (4.13). Its annotated tag is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
+- **Hypermass 1.2.2** is `hypermass-1.2` after PR #43 (2026-12-28):
+  SiteDossier, DNSHistory and DNSRepo (4.14–4.16). Tag: `hypermass-v1.2.2`.
 
 ---
 
