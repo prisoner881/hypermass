@@ -896,14 +896,18 @@ around that check: grep.app has an interface for programs,
   and no paging: the addresses are a sample.
 - **Failures arrive as HTTP 200:** `isError` in `result`, or a top-level
   `error`. These, a body without a result and one that does not decode
-  leave the domain unmarked (4.8). An empty `content` is an answer.
+  leave the domain unmarked (4.8). No matches is an answer: one text,
+  `No results found for your query.`, with `isError` false.
 - **Rate limit:** one request per 2 s; the 4th search in about 4 s was
   refused. The refusal's text contains `Too Many R`, cut short. It, or an
   HTTP 429, pauses the searches of all instances for 1 minute
   (`grepAppRateLimitWait`), and the refused lookup is tried once more.
 
 Tests: `grepapp_test.go` and the Grep.App cases in `lookup_mark_test.go`,
-all with canned answers.
+all with canned answers. A live check on 2026-12-28 saw an answer, the
+rate limit followed by a successful second try, the no-match text, and one
+HTTP 504 after 15 s (left unmarked). Amass's default User-Agent was
+accepted.
 
 ---
 

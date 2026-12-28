@@ -26,6 +26,7 @@ const (
 		`]},"jsonrpc":"2.0","id":1}`
 	grepAppStream        = "event: message\ndata: " + grepAppJSON + "\n\n"
 	grepAppEmpty         = "event: message\ndata: " + `{"result":{"content":[]},"jsonrpc":"2.0","id":1}` + "\n\n"
+	grepAppNoMatches     = "event: message\ndata: " + `{"result":{"content":[{"type":"text","text":"No results found for your query."}],"isError":false},"jsonrpc":"2.0","id":1}` + "\n\n"
 	grepAppRateLimit     = "event: message\ndata: " + `{"result":{"content":[{"type":"text","text":"Unexpected token 'T', \"Too Many R\"... is not valid JSON"}],"isError":true},"jsonrpc":"2.0","id":1}` + "\n\n"
 	grepAppToolError     = "event: message\ndata: " + `{"result":{"content":[{"type":"text","text":"search failed for alice@example.com"}],"isError":true},"jsonrpc":"2.0","id":1}` + "\n\n"
 	grepAppTopLevelError = "event: message\ndata: " + `{"error":{"code":-32603,"message":"Internal error"},"jsonrpc":"2.0","id":1}` + "\n\n"

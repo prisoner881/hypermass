@@ -254,7 +254,8 @@ func markPlugins() []markPlugin {
 		}, []markCase{
 			{"event stream", []fakeResp{ok200(grepAppStream)}, true},
 			{"plain JSON", []fakeResp{ok200(grepAppJSON)}, true},
-			{"no results", []fakeResp{ok200(grepAppEmpty)}, true},
+			{"no results", []fakeResp{ok200(grepAppNoMatches)}, true},
+			{"empty content", []fakeResp{ok200(grepAppEmpty)}, true},
 			{"rate limited", []fakeResp{ok200(grepAppRateLimit)}, false},
 			{"rate limited, then an answer", []fakeResp{ok200(grepAppRateLimit), ok200(grepAppStream)}, true},
 			{"tool error", []fakeResp{ok200(grepAppToolError)}, false},
