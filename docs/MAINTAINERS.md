@@ -2110,9 +2110,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `hypermass-1.2`, released 2026-12-03. 1.1 was never tagged: its changes
   (Part 13) ship in 1.2, whose release notes list everything since
   `hypermass-v1.0.0` (PRs #11–#39).
-- **Hypermass 1.2.1** is branch `hypermass-1.2.1`, from `hypermass-1.2` at
-  `01796799`: the Grep.App fix (4.13). Not merged and not tagged; the tag,
-  if wanted, is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
+- **Hypermass 1.2.1** is `hypermass-1.2` after PR #42 (2026-12-28): the
+  Grep.App fix (4.13). Not tagged; the tag, if wanted, is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
 
 ---
 

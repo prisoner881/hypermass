@@ -40,8 +40,8 @@ Companion documents in `docs/`:
 
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
-`engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.0` (`6d8df82b`).
+`engine/plugins/support/portscan.go`). State as of Hypermass 1.2.1; the last
+tagged release is `hypermass-v1.2.0` (`6d8df82b`).
 
 ---
 
@@ -86,7 +86,7 @@ where the context is obvious (`support/portscan.go` means
 | Branch / tag | State |
 |---|---|
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`. |
-| `hypermass-1.2.1` | Branched from `hypermass-1.2` at `01796799`: the Grep.App fix (6.3). Not merged and not tagged. |
+| `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). Not tagged. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
 | `hypermass-v1.2.0` | Release 1.2 tag, on `hypermass-1.2` (2026-12-03). Includes everything from 1.1. |
@@ -109,7 +109,7 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   caps, wappalyzergo 0.3.8.
 - **1.2 (Nov 24 –):** the session-end sweep's batched query restored,
   wappalyzergo 0.3.11, operator tools in `utility/`.
-- **1.2.1 (Dec 28, not yet released):** Grep.App moved to its official
+- **1.2.1 (Dec 28, not tagged):** Grep.App moved to its official
   interface.
 
 ### 1.4 People and roles
