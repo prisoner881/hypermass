@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
@@ -34,10 +35,17 @@ const (
 	grepAppProtocolVersion = "2025-03-26"
 	grepAppTimeout         = 30 * time.Second
 	grepAppRateLimitWait   = time.Minute
+	grepAppTimeoutWait     = 5 * time.Second
+	// grepAppUserAgent says what is asking: this is an interface for
+	// programs, so the plugin does not claim to be a browser.
+	grepAppUserAgent = "OWASP-Amass/5 (+https://github.com/owasp-amass/amass)"
 )
 
-// errGrepAppRateLimited is the one failure worth a second attempt.
-var errGrepAppRateLimited = errors.New("rate limited")
+// The failures worth a second attempt.
+var (
+	errGrepAppRateLimited = errors.New("rate limited")
+	errGrepAppTimedOut    = errors.New("timed out")
+)
 
 // grepApp finds email addresses at a scope domain in public GitHub code.
 // Each domain takes one searchGitHub call, which returns at most 10 files
@@ -47,6 +55,7 @@ type grepApp struct {
 	log           *slog.Logger
 	rlimit        *rate.Limiter
 	rateLimitWait time.Duration
+	timeoutWait   time.Duration
 	source        *et.Source
 
 	mu          sync.Mutex
@@ -61,6 +70,7 @@ func NewGrepApp() et.Plugin {
 		name:          "Grep.App",
 		rlimit:        rate.NewLimiter(limit, 1),
 		rateLimitWait: grepAppRateLimitWait,
+		timeoutWait:   grepAppTimeoutWait,
 		source: &et.Source{
 			Name:       "Grep.App",
 			Confidence: 50,
@@ -137,8 +147,15 @@ func (g *grepApp) query(e *et.Event, name string) ([]*dbt.Entity, error) {
 		return nil, err
 	}
 
+	// At most one retry per lookup, whichever failure came first.
 	texts, err := g.search(e, pattern)
-	if errors.Is(err, errGrepAppRateLimited) {
+	switch {
+	case errors.Is(err, errGrepAppRateLimited):
+		texts, err = g.search(e, pattern) // waits for the pause to end
+	case errors.Is(err, errGrepAppTimedOut):
+		if err := sleepContext(e.Session.Ctx(), g.timeoutWait); err != nil {
+			return nil, err
+		}
 		texts, err = g.search(e, pattern)
 	}
 	if err != nil {
@@ -175,6 +192,7 @@ func (g *grepApp) search(e *et.Event, pattern string) ([]string, error) {
 			"Content-Type":         []string{"application/json"},
 			"Accept":               []string{"application/json, text/event-stream"},
 			"MCP-Protocol-Version": []string{grepAppProtocolVersion},
+			"User-Agent":           []string{grepAppUserAgent},
 		},
 		Body: body,
 	})
@@ -183,6 +201,8 @@ func (g *grepApp) search(e *et.Event, pattern string) ([]string, error) {
 	var texts []string
 	if err == nil && resp != nil && resp.StatusCode == http.StatusTooManyRequests {
 		err = fmt.Errorf("%w: HTTP %d", errGrepAppRateLimited, resp.StatusCode)
+	} else if grepAppTimedOut(resp, err) {
+		err = fmt.Errorf("%w: %s", errGrepAppTimedOut, support.HTTPLookupFailure(resp, err))
 	} else if reason := support.HTTPLookupFailure(resp, err); reason != "" {
 		err = errors.New(reason)
 	} else {
@@ -197,6 +217,18 @@ func (g *grepApp) search(e *et.Event, pattern string) ([]string, error) {
 	return texts, err
 }
 
+// grepAppTimedOut reports whether a search ran out of time. Grep.App
+// answers such a search with HTTP 504 after about 15 seconds, which is also
+// when the session's client stops waiting for a reply, so either can come
+// first.
+func grepAppTimedOut(resp *amasshttp.Response, err error) bool {
+	if err != nil {
+		var ne net.Error
+		return errors.As(err, &ne) && ne.Timeout()
+	}
+	return resp != nil && resp.StatusCode == http.StatusGatewayTimeout
+}
+
 // wait blocks until a rate-limit pause is over and the limiter allows the
 // next request.
 func (g *grepApp) wait(ctx context.Context) error {
@@ -204,14 +236,24 @@ func (g *grepApp) wait(ctx context.Context) error {
 	pause := time.Until(g.pausedUntil)
 	g.mu.Unlock()
 
-	if pause > 0 {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(pause):
-		}
+	if err := sleepContext(ctx, pause); err != nil {
+		return err
 	}
 	return g.rlimit.Wait(ctx)
+}
+
+// sleepContext waits for d, or returns the context's error when it ends
+// first.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }
 
 func grepAppRequestBody(pattern string) (string, error) {

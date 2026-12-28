@@ -45,7 +45,11 @@ tag is `hypermass-v1.2.1`; plain `v1.2.1` is an old upstream Amass tag.
   are recognized, logged and leave the domain unmarked; before, every
   lookup was marked and a failure hid the domain for the whole TTL.
 - A rate-limit answer pauses the plugin's searches for one minute, and
-  the lookup is tried once more.
+  the lookup is tried once more. The limit does not appear to be per IP.
+- A search that times out (HTTP 504, or no reply within the client's 15 s)
+  is tried once more after 5 seconds. In a test, 4 of 10 no-match
+  searches got no usable reply.
+- The request sends a program User-Agent instead of the browser-style one.
 - *Why:* the source had been silently dead (briefing §6.3, MAINTAINERS
   4.13).
 

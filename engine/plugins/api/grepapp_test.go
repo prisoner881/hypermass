@@ -10,7 +10,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -38,6 +41,7 @@ func newTestGrepApp() *grepApp {
 	p.log = discardLog()
 	p.rlimit = rate.NewLimiter(rate.Inf, 1)
 	p.rateLimitWait = time.Millisecond
+	p.timeoutWait = time.Millisecond
 	return p
 }
 
@@ -59,6 +63,8 @@ func TestGrepAppRequest(t *testing.T) {
 		"Content-Type":         "application/json",
 		"Accept":               "application/json, text/event-stream",
 		"MCP-Protocol-Version": "2025-03-26",
+		// Not the browser-style default of internal/net/http.
+		"User-Agent": "OWASP-Amass/5 (+https://github.com/owasp-amass/amass)",
 	} {
 		if got := ft.last.Header.Values(k); len(got) != 1 || got[0] != want {
 			t.Errorf("header %s = %q, want %q", k, got, want)
@@ -99,7 +105,7 @@ func TestGrepAppStoresEmails(t *testing.T) {
 	}
 }
 
-func TestGrepAppRetriesOnlyTheRateLimit(t *testing.T) {
+func TestGrepAppRetries(t *testing.T) {
 	for _, c := range []struct {
 		name      string
 		resp      fakeResp
@@ -107,6 +113,7 @@ func TestGrepAppRetriesOnlyTheRateLimit(t *testing.T) {
 	}{
 		{"rate limit", ok200(grepAppRateLimit), 2},
 		{"HTTP 429", fail(429), 2},
+		{"HTTP 504", fail(504), 2},
 		// The text of a failure is not a result, even with an address in it.
 		{"tool error", ok200(grepAppToolError), 1},
 		{"top-level error", ok200(grepAppTopLevelError), 1},
@@ -149,6 +156,68 @@ func TestGrepAppRateLimitPause(t *testing.T) {
 	}
 }
 
+// A 504 is retried after its own short wait.
+func TestGrepAppTimeoutWait(t *testing.T) {
+	p := newTestGrepApp()
+	p.timeoutWait = 50 * time.Millisecond
+	e, ft := newMarkTestEvent(t, fail(504), ok200(grepAppStream))
+	start := time.Now()
+	if err := p.check(e); err != nil {
+		t.Fatalf("check returned an error: %v", err)
+	}
+	if took := time.Since(start); took < p.timeoutWait || ft.calls != 2 {
+		t.Errorf("made %d requests in %s, want 2 at least %s apart", ft.calls, took, p.timeoutWait)
+	}
+	if !marked(e, p.source) || !storedEmail(t, e, "alice@example.com") {
+		t.Error("the answer to the second request was not used")
+	}
+}
+
+// redirectTransport sends every request to a test server.
+type redirectTransport struct {
+	host string
+	base http.RoundTripper
+}
+
+func (r redirectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.URL.Scheme, req.URL.Host = "http", r.host
+	return r.base.RoundTrip(req)
+}
+
+// The session's client gives up on a slow search at about the moment the
+// 504 would arrive. That counts as the same failure.
+func TestGrepAppRetriesClientTimeout(t *testing.T) {
+	var calls atomic.Int32
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			<-release
+			return
+		}
+		_, _ = io.WriteString(w, grepAppStream)
+	}))
+	defer srv.Close()
+	defer close(release)
+	u, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p := newTestGrepApp()
+	e, _ := newMarkTestEvent(t, fail(500))
+	e.Session.Clients().General.Transport = redirectTransport{
+		host: u.Host,
+		base: &http.Transport{ResponseHeaderTimeout: 500 * time.Millisecond},
+	}
+	if err := p.check(e); err != nil {
+		t.Fatalf("check returned an error: %v", err)
+	}
+	if n := calls.Load(); n != 2 || !marked(e, p.source) {
+		t.Errorf("made %d requests, marked = %v; want 2 and marked", n, marked(e, p.source))
+	}
+}
+
 func TestGrepAppDefaultPacing(t *testing.T) {
 	p := NewGrepApp().(*grepApp)
 	if p.rlimit.Limit() > rate.Every(2*time.Second) || p.rlimit.Burst() != 1 {
@@ -156,6 +225,9 @@ func TestGrepAppDefaultPacing(t *testing.T) {
 	}
 	if p.rateLimitWait != time.Minute {
 		t.Errorf("rate-limit wait = %s, want 1m", p.rateLimitWait)
+	}
+	if p.timeoutWait != 5*time.Second {
+		t.Errorf("timeout wait = %s, want 5s", p.timeoutWait)
 	}
 }
 

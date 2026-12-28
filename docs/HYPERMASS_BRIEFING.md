@@ -650,7 +650,10 @@ and passive DNS find names no other source has.
   key): one `searchGitHub` call per apex, at most 10 files, no paging, so
   its email addresses are a **sample**. Failures arrive as HTTP 200
   (`isError` or a top-level `error`) and are not answers. A rate-limit
-  answer pauses the plugin for 1 minute and the lookup is tried once more.
+  answer pauses the plugin for 1 minute and the lookup is tried once more;
+  the limit does not appear to be per IP (fresh IPs were refused on their
+  first request). A search that times out (504, or no reply in 15 s) is
+  tried once more after 5 s. It sends a program User-Agent, like URLScan.
 - **Removed from the plugin list:** PassiveTotal (1.0, PR #10: it never
   sent a request, and the API went to Microsoft with RiskIQ), and
   **Wayback, Bing and DuckDuckGo** (09-17, no recorded reason; their
@@ -1679,7 +1682,7 @@ provider-ASN list (policy says no).
 | `MaxRecordsPerLocation` | 25 | `support/shared_location.go` | 7.7 |
 | `BrokenReverseZoneFailures` / `BrokenForwardZoneNames` | 5 / 10 | `support/reverse_dns.go` | 8.3 |
 | DNS attempts | 6 | `support/resolvers.go` | 8.2 |
-| `grepAppRateLimitWait` | 1 min | `api/grepapp.go` | 6.3 |
+| `grepAppRateLimitWait` / `grepAppTimeoutWait` | 1 min / 5 s | `api/grepapp.go` | 6.3 |
 | `storeItemTimeout` | 15 s | `support/database.go` | 9.3 |
 | `detachedWriteTimeout` | 5 min | `sessions/write_guard.go` | 9.2 |
 | Proxy dial timeout | 6 s | `internal/net/active_egress.go` | 5 |

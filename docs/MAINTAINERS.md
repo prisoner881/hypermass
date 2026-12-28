@@ -829,8 +829,8 @@ succeeds. That lookup is left unmarked and retried in a later session.
 
 URLScan requests send `User-Agent: OWASP-Amass/5
 (+https://github.com/owasp-amass/amass)` and `Accept: application/json`;
-every other plugin sends Amass's default Chrome User-Agent
-(`internal/net/http`).
+Grep.App sends the same User-Agent (4.13), and every other plugin sends
+Amass's default Chrome User-Agent (`internal/net/http`).
 
 **Why.** urlscan.io answers API requests that claim to be a browser with
 HTTP 429 *before it checks the key*. Nothing reaches the key's quota or
@@ -890,7 +890,9 @@ around that check: grep.app has an interface for programs,
 - **Request:** one `POST` per domain, JSON-RPC `tools/call` of
   `searchGitHub` with the email pattern and `useRegexp`. No session or
   initialize call. `Accept` must list both `application/json` and
-  `text/event-stream`, so it replaces Amass's default.
+  `text/event-stream`, so it replaces Amass's default. The User-Agent is
+  `OWASP-Amass/5 (+https://github.com/owasp-amass/amass)`, not the
+  browser-style default: this interface is for programs.
 - **Answer:** an event stream (or plain JSON) whose
   `result.content[].text` holds one matching file each. At most 10 files
   and no paging: the addresses are a sample.
@@ -902,12 +904,21 @@ around that check: grep.app has an interface for programs,
   refused. The refusal's text contains `Too Many R`, cut short. It, or an
   HTTP 429, pauses the searches of all instances for 1 minute
   (`grepAppRateLimitWait`), and the refused lookup is tried once more.
+  The limit does not appear to be per IP: fresh IPs were refused on their
+  first request. Separate egress IPs may therefore not help, and a refusal
+  does not mean that this engine sent too much.
+- **Timeouts:** 4 of 10 no-match searches got no usable reply after about
+  15 s (the one inspected was an HTTP 504), and repeats often answered. A
+  504 is retried once after 5 s (`grepAppTimeoutWait`). So is a client
+  timeout: the session's General client stops waiting for headers at 15 s
+  too, so it can give up just before the 504 arrives. A lookup is retried
+  at most once in all, whatever failed; a second failure leaves the domain
+  unmarked.
 
 Tests: `grepapp_test.go` and the Grep.App cases in `lookup_mark_test.go`,
 all with canned answers. A live check on 2026-12-28 saw an answer, the
 rate limit followed by a successful second try, the no-match text, and one
-HTTP 504 after 15 s (left unmarked). Amass's default User-Agent was
-accepted.
+HTTP 504 after 15 s (before the 504 retry existed).
 
 ---
 
