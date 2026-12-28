@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -22,21 +24,35 @@ import (
 	"golang.org/x/time/rate"
 )
 
+const (
+	siteDossierURL = "http://www.sitedossier.com/parentdomain/"
+	// siteDossierInterval is the delay the site's robots.txt asks for.
+	siteDossierInterval = time.Minute
+	// siteDossierTimeout leaves room for a caching proxy that enforces the
+	// same delay and holds a request until its turn.
+	siteDossierTimeout = 2 * time.Minute
+	// siteDossierPageSize is the number of names on a full page.
+	siteDossierPageSize = 100
+	// siteDossierMaxPages keeps one domain well under the 30 minutes
+	// without progress after which oam_enum starts the session-end work.
+	siteDossierMaxPages = 10
+)
+
 type siteDossier struct {
 	name   string
-	fmtstr string
 	log    *slog.Logger
 	rlimit *rate.Limiter
 	source *et.Source
+	// turn is held while one domain's pages are fetched. Interleaving the
+	// domains would finish all of them late instead of one after another.
+	turn chan struct{}
 }
 
 func NewSiteDossier() et.Plugin {
-	limit := rate.Every(4 * time.Second)
-
 	return &siteDossier{
 		name:   "SiteDossier",
-		fmtstr: "http://www.sitedossier.com/parentdomain/%s/%d",
-		rlimit: rate.NewLimiter(limit, 1),
+		rlimit: rate.NewLimiter(rate.Every(siteDossierInterval), 1),
+		turn:   make(chan struct{}, 1),
 		source: &et.Source{
 			Name:       "SiteDossier",
 			Confidence: 60,
@@ -89,8 +105,12 @@ func (sd *siteDossier) check(e *et.Event) error {
 
 	var names []*dbt.Entity
 	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, sd.source, since) {
-		names = append(names, sd.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, sd.source)
+		names, err = sd.query(e, fqdn.Name)
+		if err == nil {
+			support.MarkAssetMonitored(e.Session, e.Entity, sd.source)
+		} else if e.Session.Ctx().Err() == nil {
+			support.LogLookupFailure(sd.log, sd.name, fqdn.Name, err.Error())
+		}
 	}
 
 	if len(names) > 0 {
@@ -99,48 +119,108 @@ func (sd *siteDossier) check(e *et.Event) error {
 	return nil
 }
 
-func (sd *siteDossier) query(e *et.Event, name string) []*dbt.Entity {
+// query returns the stored names for the domain. An error means that the
+// list is incomplete; check() marks the name monitored only when there is
+// none. Names from the pages before a failure are returned with the error.
+func (sd *siteDossier) query(e *et.Event, name string) ([]*dbt.Entity, error) {
 	subs := stringset.New()
 	defer subs.Close()
 
-	for i := 1; i < 20; i++ {
-		_ = sd.rlimit.Wait(e.Session.Ctx())
-		e.Session.NetSem().Acquire()
+	err := sd.fetch(e, name, subs)
+	return sd.store(e, subs.Slice()), err
+}
 
-		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-		defer cancel()
+// fetch walks the domain's pages and adds the in-scope names to subs.
+func (sd *siteDossier) fetch(e *et.Event, name string, subs *stringset.Set) error {
+	select {
+	case <-e.Session.Ctx().Done():
+		return e.Session.Ctx().Err()
+	case sd.turn <- struct{}{}:
+	}
+	defer func() { <-sd.turn }()
 
-		resp, err := amasshttp.RequestWebPage(ctx,
-			e.Session.Clients().General, &amasshttp.Request{URL: fmt.Sprintf(sd.fmtstr, name, i)})
-		e.Session.NetSem().Release()
-		// Break on transport error or any non-2xx status. The prior
-		// check was `resp.Body == ""`, which never fires against a real
-		// web server (even an error page has a body) and never inspected
-		// StatusCode, so a 403 or other block ran all 19 pages, burning
-		// 19 rate-limiter tokens per seed for zero results.
-		if err != nil || resp == nil || resp.StatusCode < 200 || resp.StatusCode > 299 {
-			break
+	for page := 1; page <= siteDossierMaxPages; page++ {
+		resp, err := sd.request(e, siteDossierPageURL(name, page))
+		if err == nil && resp != nil && resp.StatusCode == http.StatusNotFound && page == 1 {
+			return nil // the site does not know the domain
+		}
+		if reason := support.HTTPLookupFailure(resp, err); reason != "" {
+			return fmt.Errorf("page %d: %s", page, reason)
 		}
 
-		// A page that scrapes no names at all means blocked, empty, or
-		// past the end of pagination; later pages will not have more.
-		// Test scraped names, not in-scope names: a page full of
-		// out-of-scope or duplicate names is still a working page.
-		scraped := support.ScrapeSubdomainNames(resp.Body)
-		if len(scraped) == 0 {
-			break
-		}
-
-		for _, n := range scraped {
+		var found bool
+		for _, n := range support.ScrapeSubdomainNames(resp.Body) {
 			nstr := strings.ToLower(strings.TrimSpace(n))
+			if nstr == name || strings.HasSuffix(nstr, "."+name) {
+				found = true
+			}
 			// if the subdomain is not in scope, skip it
 			if _, conf := e.Session.Scope().IsAssetInScope(&oamdns.FQDN{Name: nstr}, 0); conf > 0 {
 				subs.Insert(nstr)
 			}
 		}
+		// Unknown domains get a 404, so a page without a single name of the
+		// domain is something else, such as a block notice.
+		if !found {
+			return fmt.Errorf("page %d: no names of the domain on the page", page)
+		}
+		if !siteDossierHasPage(resp.Body, name, page+1) {
+			return nil
+		}
 	}
 
-	return sd.store(e, subs.Slice())
+	sd.log.Info("page limit reached; later names were not fetched",
+		"target", name, "pages", siteDossierMaxPages)
+	return nil
+}
+
+func (sd *siteDossier) request(e *et.Event, url string) (*amasshttp.Response, error) {
+	if err := sd.rlimit.Wait(e.Session.Ctx()); err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), siteDossierTimeout)
+	defer cancel()
+
+	e.Session.NetSem().Acquire()
+	defer e.Session.NetSem().Release()
+	return amasshttp.RequestWebPage(ctx,
+		patientClient(e.Session.Clients().General, siteDossierTimeout), &amasshttp.Request{URL: url})
+}
+
+// siteDossierPageURL returns the address of a page, counted from 1. The
+// first page has no number; the others carry the position of their first
+// name (101, 201, ...). Any other number is answered with HTTP 403.
+func siteDossierPageURL(name string, page int) string {
+	if page <= 1 {
+		return siteDossierURL + name
+	}
+	return fmt.Sprintf("%s%s/%d", siteDossierURL, name, siteDossierOffset(page))
+}
+
+func siteDossierOffset(page int) int {
+	return (page-1)*siteDossierPageSize + 1
+}
+
+// siteDossierHasPage reports whether the body links to the given page.
+func siteDossierHasPage(body, name string, page int) bool {
+	re, err := regexp.Compile(fmt.Sprintf(`(?i)/parentdomain/%s/%d\b`,
+		regexp.QuoteMeta(name), siteDossierOffset(page)))
+	return err == nil && re.MatchString(body)
+}
+
+// patientClient returns a copy of the client that waits up to d for an
+// answer. The session's General client stops waiting for the response
+// headers after 15 seconds, whatever the request's context allows.
+func patientClient(client *http.Client, d time.Duration) *http.Client {
+	c := *client
+	c.Timeout = d
+	if tr, ok := client.Transport.(*http.Transport); ok {
+		tr = tr.Clone()
+		tr.ResponseHeaderTimeout = d
+		c.Transport = tr
+	}
+	return &c
 }
 
 func (sd *siteDossier) store(e *et.Event, names []string) []*dbt.Entity {

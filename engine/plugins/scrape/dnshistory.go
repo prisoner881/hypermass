@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -89,8 +90,12 @@ func (d *dnsHistory) check(e *et.Event) error {
 
 	var names []*dbt.Entity
 	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, d.source, since) {
-		names = append(names, d.query(e, fqdn.Name)...)
-		support.MarkAssetMonitored(e.Session, e.Entity, d.source)
+		names, err = d.query(e, fqdn.Name)
+		if err == nil {
+			support.MarkAssetMonitored(e.Session, e.Entity, d.source)
+		} else if e.Session.Ctx().Err() == nil {
+			support.LogLookupFailure(d.log, d.name, fqdn.Name, err.Error())
+		}
 	}
 
 	if len(names) > 0 {
@@ -99,36 +104,39 @@ func (d *dnsHistory) check(e *et.Event) error {
 	return nil
 }
 
-func (d *dnsHistory) query(e *et.Event, name string) []*dbt.Entity {
+// errDNSHistoryHomePage is the site's answer while it is closed: every
+// page redirects to the home page, which says so with HTTP 200.
+var errDNSHistoryHomePage = errors.New("redirected to the home page")
+
+// query returns the stored names for the domain. An error means that the
+// site did not answer; check() marks the name monitored only when there is
+// none. Names from the pages before a failure are returned with the error.
+func (d *dnsHistory) query(e *et.Event, name string) ([]*dbt.Entity, error) {
 	subs := stringset.New()
 	defer subs.Close()
 
+	err := d.fetch(e, name, subs)
+	return d.store(e, subs.Slice()), err
+}
+
+// fetch walks the domain's pages and adds the in-scope names to subs.
+func (d *dnsHistory) fetch(e *et.Event, name string, subs *stringset.Set) error {
 	for i := 1; i < 20; i++ {
-		_ = d.rlimit.Wait(e.Session.Ctx())
-		e.Session.NetSem().Acquire()
-
-		ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-		defer cancel()
-
-		resp, err := amasshttp.RequestWebPage(ctx,
-			e.Session.Clients().General, &amasshttp.Request{URL: fmt.Sprintf(d.fmtstr, i, name)})
-		e.Session.NetSem().Release()
-		// Break on transport error or any non-2xx status. The prior
-		// check was `resp.Body == ""`, which never fires against a real
-		// web server (even an error page has a body) and never inspected
-		// StatusCode, so a 403 or other block ran all 19 pages, burning
-		// 19 rate-limiter tokens per seed for zero results.
-		if err != nil || resp == nil || resp.StatusCode < 200 || resp.StatusCode > 299 {
-			break
+		resp, err := d.request(e, fmt.Sprintf(d.fmtstr, i, name))
+		if err == nil && resp != nil && resp.StatusCode == http.StatusNotFound && i > 1 {
+			return nil // past the last page
+		}
+		if reason := support.HTTPLookupFailure(resp, err); reason != "" {
+			return fmt.Errorf("page %d: %s", i, reason)
 		}
 
-		// A page that scrapes no names at all means blocked, empty, or
-		// past the end of pagination; later pages will not have more.
-		// Test scraped names, not in-scope names: a page full of
-		// out-of-scope or duplicate names is still a working page.
+		// A page that scrapes no names at all is empty or past the end of
+		// pagination; later pages will not have more. Test scraped names,
+		// not in-scope names: a page full of out-of-scope or duplicate
+		// names is still a working page.
 		scraped := support.ScrapeSubdomainNames(resp.Body)
 		if len(scraped) == 0 {
-			break
+			return nil
 		}
 
 		for _, n := range scraped {
@@ -139,8 +147,40 @@ func (d *dnsHistory) query(e *et.Event, name string) []*dbt.Entity {
 			}
 		}
 	}
+	return nil
+}
 
-	return d.store(e, subs.Slice())
+func (d *dnsHistory) request(e *et.Event, url string) (*amasshttp.Response, error) {
+	if err := d.rlimit.Wait(e.Session.Ctx()); err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+	defer cancel()
+
+	e.Session.NetSem().Acquire()
+	defer e.Session.NetSem().Release()
+	return amasshttp.RequestWebPage(ctx,
+		refuseHomePage(e.Session.Clients().General), &amasshttp.Request{URL: url})
+}
+
+// refuseHomePage returns a copy of the client that fails on a redirect to a
+// site's home page and follows any other.
+func refuseHomePage(client *http.Client) *http.Client {
+	c := *client
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Path == "" || req.URL.Path == "/" {
+			return errDNSHistoryHomePage
+		}
+		if client.CheckRedirect != nil {
+			return client.CheckRedirect(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	return &c
 }
 
 func (d *dnsHistory) store(e *et.Event, names []string) []*dbt.Entity {

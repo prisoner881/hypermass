@@ -31,7 +31,9 @@ var pluginNewFuncs = []func() et.Plugin{
 	api.NewCommonCrawl,
 	api.NewCrtsh,
 	api.NewDNSDumpster,
-	api.NewDNSRepo,
+	// DNSRepo: moved to dnsarchive.net, where the API is paid-only and the
+	// website's search does not allow bots. The old address drops the query.
+	//api.NewDNSRepo,
 	api.NewGrepApp,
 	api.NewHackerTarget,
 	api.NewIPTHC,

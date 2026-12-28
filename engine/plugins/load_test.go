@@ -38,3 +38,12 @@ func TestPluginHandlersRegisterWithoutConflicts(t *testing.T) {
 		p.Stop()
 	}
 }
+
+// DNSRepo's site is gone; a loaded plugin would fail on every domain.
+func TestDNSRepoIsNotLoaded(t *testing.T) {
+	for _, f := range pluginNewFuncs {
+		if p := f(); p != nil && p.Name() == "DNSRepo" {
+			t.Error("DNSRepo is loaded")
+		}
+	}
+}
