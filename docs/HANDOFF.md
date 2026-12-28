@@ -15,8 +15,7 @@ there instead of repeating it.
 3. `docs/CHANGELOG.md` when you need the history of a change.
 4. `docs/MAINTAINERS.md` for file-level detail and incident write-ups.
 
-State as of **2026-12-28**: Hypermass 1.2.1 on `hypermass-1.2` (not tagged);
-the last tagged release is `hypermass-v1.2.0` (`6d8df82b`).
+State as of **2026-12-28**: release `hypermass-v1.2.1` on `hypermass-1.2`.
 
 ---
 
@@ -26,13 +25,13 @@ the last tagged release is `hypermass-v1.2.0` (`6d8df82b`).
 |---|---|
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
-| Active branch | `hypermass-1.2`; new work lands here by PR. Holds Hypermass 1.2.1 (PR #42, 2026-12-28, not tagged); its latest tag is `hypermass-v1.2.0` (`6d8df82b`) |
+| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.1` (the merge of PR #42) |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | GitHub default branch | `hypermass-1.2` (set 2026-12-03) |
-| Releases | `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
+| Releases | `hypermass-v1.2.1` (Hypermass 1.2.1, 2026-12-28, on `hypermass-1.2`); `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
 | Open pull requests | none |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.0` to stay on the release) |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.1` to stay on the release) |
 | Last verified run | session `855e8c69…` (2026-11-26) on the 1.2 build before PR #37; see section 6 |
 
 ---
@@ -261,7 +260,7 @@ end-work; RDAP re-querying answers that store nothing. Ask before fixing.
 - **Seed name match** (a registrant named like a seed domain counts as
   owner; would fix Mailchimp's networks being read as foreign): **on
   hold** by the operator; raise it with Phase 3.
-- **The next tag** (`hypermass-v1.2.1` for the merged 1.2.1) when the operator
+- **The next release** (`hypermass-v1.2.2` or `v1.3.0`) when the operator
   decides: annotated tag on the branch head, a GitHub release with notes
   since the previous tag, grouped by area with PR numbers and upgrade
   notes (MAINTAINERS Part 12).

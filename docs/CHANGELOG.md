@@ -21,7 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2.1 | `hypermass-1.2` (merged 2026-12-28; not tagged) | 2026-12-03 → 12-28 | #40–#42 |
+| 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
 | 1.2 | `hypermass-v1.2.0` on `hypermass-1.2` (released 2026-12-03; includes 1.1) | 2026-11-24 → 12-03 | #33–#39 |
 | 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
@@ -29,11 +29,11 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## Hypermass 1.2.1 (on `hypermass-1.2`, 2026-12-28, not tagged)
+## Hypermass 1.2.1 (`hypermass-v1.2.1`, 2026-12-28)
 
 Built on branch `hypermass-1.2.1` and merged into `hypermass-1.2`. It also
-contains the documentation PRs #40 and #41 below. If it is tagged, the tag
-is `hypermass-v1.2.1`; plain `v1.2.1` is an old upstream Amass tag.
+contains the documentation PRs #40 and #41 below. The annotated tag
+`hypermass-v1.2.1` is on the merge commit of PR #42; plain `v1.2.1` is an old upstream Amass tag.
 
 **PR #42 (12-28) — Grep.App: use the official interface; failures
 unmarked.**

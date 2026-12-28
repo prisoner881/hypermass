@@ -2098,7 +2098,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.0`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.1`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2111,7 +2111,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   (Part 13) ship in 1.2, whose release notes list everything since
   `hypermass-v1.0.0` (PRs #11–#39).
 - **Hypermass 1.2.1** is `hypermass-1.2` after PR #42 (2026-12-28): the
-  Grep.App fix (4.13). Not tagged; the tag, if wanted, is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
+  Grep.App fix (4.13). Its annotated tag is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
 
 ---
 
