@@ -248,6 +248,24 @@ func markPlugins() []markPlugin {
 			// Unchanged: any other status is THC's answer for the key.
 			{"not found", []fakeResp{fail(404)}, true},
 		}},
+		{"Grep.App", func() (func(*et.Event) error, *et.Source) {
+			p := newTestGrepApp()
+			return p.check, p.source
+		}, []markCase{
+			{"event stream", []fakeResp{ok200(grepAppStream)}, true},
+			{"plain JSON", []fakeResp{ok200(grepAppJSON)}, true},
+			{"no results", []fakeResp{ok200(grepAppEmpty)}, true},
+			{"rate limited", []fakeResp{ok200(grepAppRateLimit)}, false},
+			{"rate limited, then an answer", []fakeResp{ok200(grepAppRateLimit), ok200(grepAppStream)}, true},
+			{"tool error", []fakeResp{ok200(grepAppToolError)}, false},
+			{"top-level error", []fakeResp{ok200(grepAppTopLevelError)}, false},
+			{"result without content", []fakeResp{ok200(`{"result":{},"jsonrpc":"2.0","id":1}`)}, false},
+			{"no reply in the stream", []fakeResp{ok200("event: message\n\n")}, false},
+			{"cut short", []fakeResp{ok200(grepAppStream[:len(grepAppStream)/2])}, false},
+			{"not JSON", []fakeResp{ok200(`<html>busy</html>`)}, false},
+			{"HTTP 429", []fakeResp{fail(429)}, false},
+			{"refused", []fakeResp{fail(403)}, false},
+		}},
 	}
 }
 

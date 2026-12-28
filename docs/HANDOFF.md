@@ -26,6 +26,7 @@ State as of **2026-12-03**: release `hypermass-v1.2.0` (`6d8df82b`) on `hypermas
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
 | Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.0` (`6d8df82b`) |
+| Waiting for the operator | `hypermass-1.2.1` (2026-12-28), from `hypermass-1.2` at `01796799`: the Grep.App fix. Not merged, not tagged, not yet run against the live service |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | GitHub default branch | `hypermass-1.2` (set 2026-12-03) |

@@ -778,8 +778,8 @@ silent. That is how URLScan went dark for two weeks unnoticed (4.10).
 **These lines go to the engine log, not the enum logs (9.1).**
 
 Applied to: URLScan, HackerTarget, crt.sh, CertSpotter, SubdomainCenter,
-DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, and RDAP,
-WHOIS and GLEIF (4.11). Plugin specifics:
+DNSDumpster, AlienVault, DNSRepo, RapidDNS, IP-THC, Prospeo, Grep.App
+(4.13), and RDAP, WHOIS and GLEIF (4.11). Plugin specifics:
 
 - **HackerTarget:** the "API count exceeded" notice (plain text, status
   200) is a failure. Other plain-text replies are still taken as the
@@ -792,7 +792,7 @@ WHOIS and GLEIF (4.11). Plugin specifics:
 
 Not yet converted, so still marking on every lookup: BinaryEdge, Chaos,
 LeakIX, SecurityTrails, VirusTotal, ZETAlytics, CommonCrawl, SiteDossier,
-DNSHistory, Grep.App, Aviato.
+DNSHistory, Aviato.
 
 ## 4.9 `api/prospeo.go` (current Prospeo API)
 
@@ -874,6 +874,36 @@ The same rule as 4.8, with each source's notion of "answered":
 `query()` starts with `lastid` empty and loops only `for lastid != ""`.
 There is also nothing to fix it against: RiskIQ's PassiveTotal API went
 to Microsoft with RiskIQ.
+
+## 4.13 `api/grepapp.go` (Grep.App's official interface)
+
+FQDN pipeline, position 24, 16 instances, `Transforms: Identifier`,
+`HasSLDInScope`-gated. Finds email addresses at a scope domain in public
+GitHub code.
+
+**Why it changed (1.2.1).** The plugin asked `grep.app/api/search`, the
+website's own search address, which answers programs with a browser check
+(HTTP 429). It got nothing, and marked every domain anyway. Do not work
+around that check: grep.app has an interface for programs,
+`https://mcp.grep.app/` (MCP over HTTP; free, no key).
+
+- **Request:** one `POST` per domain, JSON-RPC `tools/call` of
+  `searchGitHub` with the email pattern and `useRegexp`. No session or
+  initialize call. `Accept` must list both `application/json` and
+  `text/event-stream`, so it replaces Amass's default.
+- **Answer:** an event stream (or plain JSON) whose
+  `result.content[].text` holds one matching file each. At most 10 files
+  and no paging: the addresses are a sample.
+- **Failures arrive as HTTP 200:** `isError` in `result`, or a top-level
+  `error`. These, a body without a result and one that does not decode
+  leave the domain unmarked (4.8). An empty `content` is an answer.
+- **Rate limit:** one request per 2 s; the 4th search in about 4 s was
+  refused. The refusal's text contains `Too Many R`, cut short. It, or an
+  HTTP 429, pauses the searches of all instances for 1 minute
+  (`grepAppRateLimitWait`), and the refused lookup is tried once more.
+
+Tests: `grepapp_test.go` and the Grep.App cases in `lookup_mark_test.go`,
+all with canned answers.
 
 ---
 
@@ -2065,6 +2095,9 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `hypermass-1.2`, released 2026-12-03. 1.1 was never tagged: its changes
   (Part 13) ship in 1.2, whose release notes list everything since
   `hypermass-v1.0.0` (PRs #11–#39).
+- **Hypermass 1.2.1** is branch `hypermass-1.2.1`, from `hypermass-1.2` at
+  `01796799`: the Grep.App fix (4.13). Not merged and not tagged; the tag,
+  if wanted, is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
 
 ---
 
