@@ -86,6 +86,7 @@ where the context is obvious (`support/portscan.go` means
 | Branch / tag | State |
 |---|---|
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1` and `hypermass-v1.2.2`. |
+| `hypermass-1.2.3` | In progress: the CertSpotter back-off fix (6.2). Not merged yet. |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
@@ -608,7 +609,7 @@ section 9.3), and follow 6.1 unless noted.
 | Source | Endpoint and auth | Pos, confidence | Notes |
 |---|---|---|---|
 | **AlienVault** | OTX `…/indicators/domain/{apex}/passive_dns`, `X-OTX-API-KEY` | FQDN 22, 70 | 1 req/s; a rejected key moves to the next key; in-scope names only; ~5 names per apex |
-| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` |
+| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` on a refusal (429 or 403) only; on the empty last page it is polling advice (1.2.3) |
 | **CommonCrawl** | `collinfo.json`, then the 6 newest collections' CDX APIs | 25, 60 | Restores v4's source; up to 7 requests per apex; **still marks every lookup** |
 | **DNSDumpster** | `api.dnsdumpster.com/domain/{apex}`, `X-API-Key` (required) | 25, 80 | One page (free tier 50 records) |
 | **SubdomainCenter** | `api.subdomain.center/?domain={apex}`, optional key | 25, 70 | Restores v4's source; free tier up to 500 names |

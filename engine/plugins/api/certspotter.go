@@ -43,9 +43,11 @@ type certSpotter struct {
 	unauthLimiter *rate.Limiter
 	authLimiter   *rate.Limiter
 
-	// retryNotBefore honors the API's Retry-After header, which is
-	// documented as the authoritative backoff signal for this endpoint.
-	// It takes precedence over the static limiters above whenever set.
+	// retryNotBefore honors the Retry-After header of a refusal (HTTP 429
+	// or 403). It takes precedence over the static limiters above whenever
+	// set. The header also comes with the empty page that ends every
+	// complete list, where it only says when to poll that domain for new
+	// certificates; it must not hold back other domains (see page).
 	mu             sync.Mutex
 	retryNotBefore time.Time
 }
@@ -152,7 +154,7 @@ func (cs *certSpotter) query(e *et.Event, name, key string) ([]*dbt.Entity, bool
 	completed := true
 	after := ""
 	for {
-		issuances, retryAfter, err := cs.page(e, name, key, after)
+		issuances, err := cs.page(e, name, key, after)
 		if err != nil {
 			completed = false
 			if e.Session.Ctx().Err() == nil {
@@ -161,12 +163,7 @@ func (cs *certSpotter) query(e *et.Event, name, key string) ([]*dbt.Entity, bool
 			break
 		}
 		if len(issuances) == 0 {
-			// Empty page: nothing further to fetch right now. Respect
-			// whatever backoff the server told us for the *next* call,
-			// but don't treat this as an error for the current one.
-			if retryAfter > 0 {
-				cs.setRetryNotBefore(retryAfter)
-			}
+			// Empty page: the end of the list.
 			break
 		}
 
@@ -195,8 +192,9 @@ type certSpotterIssuance struct {
 }
 
 // page performs a single page of the CT Search API "List Issuances for a
-// Domain" call and returns the decoded issuances plus any Retry-After value
-// (seconds) the server attached to the response.
+// Domain" call and returns the decoded issuances. Only a refusal (HTTP 429
+// or 403) starts the server-directed backoff. A Retry-After header on a
+// successful answer is polling advice for that one domain and is ignored.
 //
 // Rate limiting here is bounded, not unconditional - this matters
 // specifically because of the unauthenticated limiter's real interval
@@ -230,9 +228,9 @@ const (
 	maxAcceptableUnauthWait = 10 * time.Second
 )
 
-func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotterIssuance, int, error) {
+func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotterIssuance, error) {
 	if !cs.readyToCall() {
-		return nil, 0, errors.New("CertSpotter: waiting out a server-directed backoff")
+		return nil, errors.New("CertSpotter: waiting out a server-directed backoff")
 	}
 
 	limiter := cs.unauthLimiter
@@ -244,19 +242,19 @@ func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotter
 
 	reservation := limiter.Reserve()
 	if !reservation.OK() {
-		return nil, 0, errors.New("CertSpotter: rate limiter cannot grant a reservation")
+		return nil, errors.New("CertSpotter: rate limiter cannot grant a reservation")
 	}
 	delay := reservation.Delay()
 	if delay > maxWait {
 		reservation.Cancel()
-		return nil, 0, fmt.Errorf("CertSpotter: call skipped, rate limit wait %s (authenticated: %t)",
+		return nil, fmt.Errorf("CertSpotter: call skipped, rate limit wait %s (authenticated: %t)",
 			delay.String(), key != "")
 	}
 
 	select {
 	case <-e.Session.Ctx().Done():
 		reservation.Cancel()
-		return nil, 0, e.Session.Ctx().Err()
+		return nil, e.Session.Ctx().Err()
 	case <-time.After(delay):
 	}
 
@@ -282,24 +280,23 @@ func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotter
 	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, req)
 	e.Session.NetSem().Release()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
-	retryAfter := parseRetryAfter(resp.Header)
 	if resp.StatusCode == 429 || resp.StatusCode == 403 {
-		cs.setRetryNotBefore(retryAfter)
-		return nil, retryAfter, errors.New("CertSpotter: rate limited")
+		cs.setRetryNotBefore(parseRetryAfter(resp.Header))
+		return nil, errors.New("CertSpotter: rate limited")
 	}
 	if reason := support.HTTPLookupFailure(resp, nil); reason != "" {
-		return nil, retryAfter, errors.New("CertSpotter: " + reason)
+		return nil, errors.New("CertSpotter: " + reason)
 	}
 
 	var issuances []certSpotterIssuance
 	if err := json.Unmarshal([]byte(resp.Body), &issuances); err != nil {
-		return nil, retryAfter, err
+		return nil, err
 	}
 
-	return issuances, retryAfter, nil
+	return issuances, nil
 }
 
 func parseRetryAfter(h amasshttp.Header) int {

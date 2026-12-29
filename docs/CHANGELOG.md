@@ -30,6 +30,21 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
+## Hypermass 1.2.3 (in progress)
+
+Being built on branch `hypermass-1.2.3`; not merged or tagged yet.
+
+**CertSpotter: back off only when refused.**
+- The API ends every complete list with an empty page whose `Retry-After`
+  header says when to poll that domain again. The plugin took it for a
+  rate limit and stopped asking about any domain until then. Now only
+  HTTP 429 and 403 pause it.
+- CertSpotter's own rate limit still applies and may slow larger runs.
+- *Why:* in a live run on 2026-12-28, 1 of 9 domains was answered
+  (briefing §6.2, MAINTAINERS 4.8).
+
+---
+
 ## Hypermass 1.2.2 (`hypermass-v1.2.2`, 2026-12-28)
 
 Built on branch `hypermass-1.2.2` and merged into `hypermass-1.2` by PR

@@ -34,6 +34,7 @@ import (
 type fakeResp struct {
 	status int
 	body   string
+	header http.Header
 }
 
 // fakeTransport answers requests from a queue; the last entry repeats.
@@ -50,10 +51,14 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r := f.resps[min(f.calls, len(f.resps)-1)]
 	f.calls++
 	f.last = req
+	hdr := r.header
+	if hdr == nil {
+		hdr = http.Header{}
+	}
 	return &http.Response{
 		StatusCode: r.status,
 		Status:     http.StatusText(r.status),
-		Header:     http.Header{},
+		Header:     hdr,
 		Body:       io.NopCloser(strings.NewReader(r.body)),
 		Request:    req,
 	}, nil
@@ -157,8 +162,8 @@ type markPlugin struct {
 }
 
 var (
-	ok200 = func(body string) fakeResp { return fakeResp{200, body} }
-	fail  = func(status int) fakeResp { return fakeResp{status, "error"} }
+	ok200 = func(body string) fakeResp { return fakeResp{status: 200, body: body} }
+	fail  = func(status int) fakeResp { return fakeResp{status: status, body: "error"} }
 )
 
 func markPlugins() []markPlugin {
@@ -308,6 +313,38 @@ func TestCertSpotterKeepsPagesBeforeFailure(t *testing.T) {
 	}
 	if !storedFQDN(t, e, "www.example.com") {
 		t.Error("the name from the first page was not stored")
+	}
+}
+
+// CertSpotter sends Retry-After with the empty page that ends every
+// complete list: it says when to look for new certificates of that domain.
+// Only a refusal (429 or 403) may hold back the other domains.
+func TestCertSpotterBacksOffOnlyWhenRefused(t *testing.T) {
+	hour := http.Header{"Retry-After": {"3600"}}
+	cases := []struct {
+		name  string
+		resp  fakeResp
+		ready bool
+	}{
+		{"end of the list", fakeResp{status: 200, body: `[]`, header: hour}, true},
+		{"rate limited", fakeResp{status: 429, header: hour}, false},
+		{"forbidden", fakeResp{status: 403, header: hour}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := NewCertSpotter().(*certSpotter)
+			p.log = discardLog()
+			e, _ := newMarkTestEvent(t, tc.resp)
+			if err := p.check(e); err != nil {
+				t.Fatalf("check returned an error: %v", err)
+			}
+			if got := p.readyToCall(); got != tc.ready {
+				t.Errorf("ready for the next domain = %v, want %v", got, tc.ready)
+			}
+			if got := marked(e, p.source); got != tc.ready {
+				t.Errorf("marked = %v, want %v", got, tc.ready)
+			}
+		})
 	}
 }
 

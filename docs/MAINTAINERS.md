@@ -786,7 +786,12 @@ SiteDossier (4.14), DNSHistory (4.15), and RDAP, WHOIS and GLEIF (4.11). Plugin 
   answer, since one may mean "nothing found" and retrying it would spend
   the quota.
 - **CertSpotter:** pages fetched before a failed page are stored; the
-  next session fetches the whole list again.
+  next session fetches the whole list again. Only a refusal (HTTP 429 or
+  403) pauses the plugin for the `Retry-After` time. The empty page that
+  ends every complete list carries the same header, as advice on when to
+  poll that domain again. Before 1.2.3 that paused the plugin too, so one
+  complete lookup held back the domains after it (1 of 9 answered in a
+  live run on 2026-12-28).
 - **DNSRepo** (not loaded since 1.2.2, 4.16): a non-200 or undecodable API response moves on to the next
   key and then the public page.
 
