@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	whoisparser "github.com/likexian/whois-parser"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	amassnet "github.com/owasp-amass/amass/v5/internal/net"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
@@ -246,8 +248,22 @@ func (r *fqdnLookup) queryWHOIS(e *et.Event, name string) (*whoisparser.WhoisInf
 	return &info, resp, nil
 }
 
+// whoisDialer opens the WHOIS client's connections, through the proxy that
+// HTTPS_PROXY names when there is one. The client uses it for every server it
+// asks: IANA, the registry and the registrar the registry refers to.
+type whoisDialer struct{}
+
+const whoisDialTimeout = 30 * time.Second
+
+func (whoisDialer) Dial(network, addr string) (net.Conn, error) {
+	direct := (&net.Dialer{Timeout: whoisDialTimeout}).DialContext
+	return amassnet.NewEnvProxyDialContext(direct, whoisDialTimeout)(context.Background(), network, addr)
+}
+
+var whoisClient = whoisclient.NewClient().SetDialer(whoisDialer{})
+
 // whoisQuery performs the port-43 WHOIS query; tests replace it.
-var whoisQuery = func(name string) (string, error) { return whoisclient.Whois(name) }
+var whoisQuery = func(name string) (string, error) { return whoisClient.Whois(name) }
 
 func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) {
 	resp, err := whoisQuery(name)

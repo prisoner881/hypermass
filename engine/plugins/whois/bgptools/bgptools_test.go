@@ -23,6 +23,7 @@ import (
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
+	"github.com/owasp-amass/amass/v5/internal/net/proxytest"
 	assetdb "github.com/owasp-amass/asset-db"
 	"github.com/owasp-amass/asset-db/repository"
 	"github.com/owasp-amass/asset-db/repository/sqlite3"
@@ -57,6 +58,7 @@ type fakeWHOIS struct {
 
 func newFakeWHOIS(t *testing.T) *fakeWHOIS {
 	t.Helper()
+	proxytest.SetEnv(t, "", "") // the machine running the tests may have a proxy
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Skipf("cannot listen on localhost: %v", err)
@@ -235,5 +237,29 @@ func TestWHOISFailureLogged(t *testing.T) {
 	}
 	if support.KnownUnrouted(sess, netip.MustParseAddr("198.51.100.8")) {
 		t.Error("a failed query was recorded as an unrouted network")
+	}
+}
+
+func TestWhoisUsesEnvProxy(t *testing.T) {
+	f := newFakeWHOIS(t)
+	bt := NewBGPTools().(*bgpTools)
+	bt.addr = "192.0.2.1" // never dialed when a proxy is used
+	p := proxytest.New(t, func(string) string { return f.ln.Addr().String() })
+
+	proxytest.SetEnv(t, p.URL, "")
+	r, err := bt.whois(context.Background(), "216.235.194.10")
+	if err != nil || r.ASN != 15148 {
+		t.Fatalf("whois through the proxy = %+v, %v", r, err)
+	}
+	if got := p.Targets(); len(got) != 1 || got[0] != "bgp.tools:43" {
+		t.Errorf("proxy was asked for %v, want [bgp.tools:43]", got)
+	}
+
+	// NO_PROXY and no proxy both mean the address found at startup
+	for _, env := range [][2]string{{p.URL, "bgp.tools"}, {"", ""}} {
+		proxytest.SetEnv(t, env[0], env[1])
+		if addr, _ := bt.route(); addr != "192.0.2.1:43" {
+			t.Errorf("HTTPS_PROXY=%q NO_PROXY=%q: address %q, want 192.0.2.1:43", env[0], env[1], addr)
+		}
 	}
 }

@@ -5,7 +5,7 @@ The engine has two egress profiles:
 - **Passive / default** — OSINT and data sources, registry lookups (RDAP,
   WHOIS, GLEIF, BGP.Tools), and **all DNS** (forward and reverse). This traffic
   never touches a target asset directly and always uses the engine's default
-  network.
+  network, or the `HTTPS_PROXY` of its environment for everything but DNS.
 - **Active** — anything that connects to a target asset and so is detectable by
   it, in or out of scope: port connect scans, HTTP/HTTPS probes, raw TLS and
   JARM handshakes, and TLS certificate harvesting.

@@ -1370,6 +1370,11 @@ error path only runs when the function returns).
 Fix: `conn.SetDeadline(ctx.Deadline())` after the dial, reusing the
 existing budget.
 
+**Proxy (port-43 lookups).** BGP.Tools and domain WHOIS follow
+`HTTPS_PROXY`/`NO_PROXY` through `net.NewEnvProxyDialContext`. The likexian
+WHOIS client ignores the environment on its own, so keep using
+`whoisClient` in `whois/fqdn_lookup.go`, not `whoisclient.Whois`.
+
 ## 7.3 BGP.Tools mutex serialisation ("Stage 1")
 
 The same mutex was held across the network call, serialising every novel
