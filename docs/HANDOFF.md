@@ -37,9 +37,9 @@ branch head, tags and open pull requests against GitHub first.
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | Earlier releases | `hypermass-v1.2.3` (12-29), `v1.2.2` and `v1.2.1` (12-28), `v1.2.0` (12-03), all on `hypermass-1.2`; `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2. Only 1.0 and 1.2.0 have a GitHub release page; 1.2.1 to 1.2.4 are tags only |
 | Open pull requests | none at the time of writing, apart from the one that carries this update |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.4` to stay on the release). **Unknown:** whether the operator's own deployment has been rebuilt since the 1.2.4 tag. Ask, or check as in section 4 |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.4` to stay on the release). Rebuilt on 2026-12-29 from `d7be5ab5`, whose code is that of 1.2.4. The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
 | Toolchain | Go 1.26.12 in the `Dockerfile` and CI; `go.mod` says 1.26.0, which is only the minimum |
-| Last verified runs | two live enumerations on the 1.2.4 code and two on the code just before PR #52, all ended cleanly (section 6). Session-end sweep timing on a very large run is still unverified |
+| Last verified runs | 41 live enumerations on the 1.2.4 code and 8 on the code just before PR #52, all ended with exit code 0 and without a panic (section 6). The session-end sweep still hits its 90 s limit now and then (section 6) |
 
 ---
 
@@ -314,33 +314,55 @@ enumerations.
 
 The two enumerations that decided the 1.2.4 release ended cleanly after 28
 minutes each. They ran on the code **before** PR #52; the operator saw no
-need to repeat them. Six more were queued
-on a build of the 1.2.4 tag, to be reported only if something looked wrong.
-**Their outcome is not recorded here**; add it from the runs.
+need to repeat them.
 
-From 1.2 itself, one item is still open: PR #37 (11-26) gave the
-session-end sweep's query a 90 s statement timeout per chunk (`SET LOCAL`
-in a read-only transaction) and logs `slowest_chunk`.
+**The runs on the finished 1.2.4 code** (night of 2026-12-28/29, up to
+seven engines side by side, all sources through sourcecache): 41
+enumerations, 39 of them on a build of the tag and 2 on the same code just
+before it was tagged. All ended with exit code 0, and no engine log has a
+panic. They took 11 minutes to 8.9 hours, 37 minutes in the middle;
+three took more than 3 hours. Why the longest one took 8.9 hours has not
+been looked into.
 
-**The run behind PR #37** (session `855e8c69…`, 1.2 build before
-#37): the batch ran over 29,054 Done IPs in 6 chunks, 5 succeeded (25
-misses requeued at once), chunk 4 hit asset-db's 60 s statement timeout,
-and its 5,000 IPs went to the slow one-at-a-time walk. PR #37 is the fix
-the operator chose (90 s; the Go deadline stays 90 s).
+**The session-end sweep's 90 s limit: checked, and not solved.** PR #37
+(11-26) gave the sweep's query a 90 s statement timeout per chunk of 5,000
+IPs (`SET LOCAL` in a read-only transaction) and logs `slowest_chunk`,
+after a chunk of a 29,054-IP run had passed asset-db's 60 s. The 61
+sweeps logged by the test engines in that night:
 
-**To verify on the next large run** (tens of thousands of IPs; the smaller
-runs above say nothing about it, and no result has been reported):
+| Done IPs | Chunks failed | Slowest chunk | Walked one at a time | Time the walk took |
+|---|---|---|---|---|
+| 14,717 | 2 of 3 | 90 s (limit) | 10,000 | 81 minutes of a 211-minute run |
+| 10,574 | 1 of 3 | 90 s (limit) | 5,000 | 33 minutes of a 97-minute run |
+| 32,073 (the largest) | none | 1.2 s | 0 | none |
+| the other 58 | none | 16.6 s at most, 0.8 s in the middle | 0 | none |
+
+A further sweep of 5,577 IPs on another engine took 66.8 s, so it would
+have failed under the old 60 s.
+
+- The number of IPs does not decide it: the largest run was among the
+  fastest. In both failures the first chunk failed and the last one
+  succeeded.
+- **The cause is not established.** Candidates: data that is not in
+  PostgreSQL's cache yet, and addresses of shared hosting with very many
+  names, where the check "does a seed name resolve here" reads every name
+  before it can say no. `EXPLAIN (ANALYZE, BUFFERS)` on a slow chunk would
+  tell them apart.
+- No IP is lost: the walk checks the same IPs, slowly. In the first run it
+  found 5 of the 6 IPs that were requeued.
+- Proposals 1 to 3 in section 7.1 address this. Raising the limit again
+  would only move it.
+
+To check a run (the engine writes the line at session end):
 ```bash
 cd ~/amass-docker-compose
 L=$(sudo find logs/amass -name '*.log' -mmin -330)
-sudo grep -hF 'miss-list query' $L | cut -c1-400 | tail -3
+sudo grep -hF 'miss-list query' $L | cut -c1-420 | tail -3
 ```
-- `batch miss-list query … failed_chunks=0 walk_ips=0 slowest_chunk=…`:
-  fixed; `slowest_chunk` shows the margin left under 90 s.
-- `miss-list query failed for a chunk … after=… error=…`: still too slow;
-  consider the proposals in section 7.1 (walk order, chunk splitting) or
-  a smaller `missListChunk`.
-- The dashboard's end-work row should read `requeue (batch)`.
+`failed_chunks` and `walk_ips` should be 0, and the dashboard's end-work
+row should read `requeue (batch)`. Engines started outside the Compose
+file log as JSON to `logs/amass/catch_all/<container>.amass-net/`, where
+the fields look like `"failed_chunks":0`.
 
 ---
 
@@ -528,12 +550,12 @@ briefing §12.
    (§7) and the asset-db facts (§9.1).
 3. Run the full tests once on an unchanged checkout (section 5), so that a
    later failure can be told from an old one.
-4. Fill the gaps this document leaves: how the six enumerations on the
-   1.2.4 tag went, whether the operator's deployment runs 1.2.4, and the
-   sweep check in section 6 when a run is large enough.
+4. Fill any gap this document leaves. One is known: old and new
+   wappalyzergo have not been compared on the same site through the engine.
 5. Ask the operator what comes next. Nothing is in progress. The deferred
    work is 7.1 items 8 and 9 (small, already meant for the next version).
-   The other contained candidates are the walk reorder (7.1 item 1) and,
-   from 7.2, the banner pre-peek and enum's endless wait.
+   The other contained candidates are the sweep (7.1 items 1 to 3; live
+   runs show it is needed, see section 6) and, from 7.2, the banner pre-peek
+   and enum's endless wait.
 6. Update this document in the same change as your work, so that the next
    reader can rely on it.

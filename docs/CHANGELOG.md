@@ -32,6 +32,19 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
+## After 1.2.4 (not released)
+
+Docs only so far; the code is that of 1.2.4.
+
+**PR #54 (12-29) — handoff: results of the 1.2.4 runs.** 41 enumerations
+on the finished code ended cleanly. The session-end sweep's 90 s limit was
+checked: 2 of 61 sweeps still passed it and fell back to the slow walk.
+
+**PR #53 (12-29) — handoff update after 1.2.4.** One session now develops,
+tests and merges.
+
+---
+
 ## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
 
 Merged into `hypermass-1.2` by PRs #45–#47 and #49–#52, with the docs in #48,
