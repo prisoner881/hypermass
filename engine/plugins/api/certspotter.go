@@ -50,6 +50,8 @@ type certSpotter struct {
 	// certificates; it must not hold back other domains (see page).
 	mu             sync.Mutex
 	retryNotBefore time.Time
+
+	held certSpotterHeld // see certspotter_retry.go
 }
 
 func NewCertSpotter() et.Plugin {
@@ -114,19 +116,43 @@ func (cs *certSpotter) check(e *et.Event) error {
 		return err
 	}
 
-	var names []*dbt.Entity
-	if !support.AssetMonitoredWithinTTL(e.Session, e.Entity, cs.source, since) {
-		var completed bool
-		names, completed = cs.query(e, fqdn.Name, cs.apiKey(e))
-		if completed {
-			support.MarkAssetMonitored(e.Session, e.Entity, cs.source)
-		}
+	if support.AssetMonitoredWithinTTL(e.Session, e.Entity, cs.source, since) {
+		return nil
 	}
 
+	key := cs.apiKey(e)
+	after, err := cs.run(e, fqdn.Name, key, "")
+	if err == nil {
+		return nil
+	}
+	// Without a key the static limiter allows about 10 calls a day, so
+	// waiting out a refusal would gain nothing.
+	if key != "" && errors.Is(err, errCertSpotterRefused) &&
+		cs.hold(&heldLookup{event: e, name: fqdn.Name, key: key, after: after, since: since}) {
+		return nil
+	}
+	cs.logFailure(e, fqdn.Name, err)
+	return nil
+}
+
+// run fetches the pages after the given position, stores and processes the
+// names on them, and marks the domain monitored when the list is complete.
+// On an error it returns the position to continue from.
+func (cs *certSpotter) run(e *et.Event, name, key, after string) (string, error) {
+	names, after, err := cs.query(e, name, key, after)
+	if err == nil {
+		support.MarkAssetMonitored(e.Session, e.Entity, cs.source)
+	}
 	if len(names) > 0 {
 		cs.process(e, names)
 	}
-	return nil
+	return after, err
+}
+
+func (cs *certSpotter) logFailure(e *et.Event, name string, err error) {
+	if e.Session.Ctx().Err() == nil {
+		support.LogLookupFailure(cs.log, cs.name, name, err.Error())
+	}
 }
 
 // apiKey looks up an optional CertSpotter key from datasources.yaml. An
@@ -145,21 +171,19 @@ func (cs *certSpotter) apiKey(e *et.Event) string {
 	return ""
 }
 
-// query reports whether every page was fetched; check() marks the name
-// monitored only then. Names from the pages fetched before a failure are
-// still stored, and the next session fetches the whole list again.
-func (cs *certSpotter) query(e *et.Event, name, key string) ([]*dbt.Entity, bool) {
+// query fetches the pages after the given position until the list ends. The
+// error is nil only then. Names from the pages fetched before a failure are
+// still stored. The position returned is that of the last page fetched: a
+// retry in this session continues from it, while the next session fetches
+// the whole list again.
+func (cs *certSpotter) query(e *et.Event, name, key, after string) ([]*dbt.Entity, string, error) {
 	var names []string
+	var failure error
 
-	completed := true
-	after := ""
 	for {
 		issuances, err := cs.page(e, name, key, after)
 		if err != nil {
-			completed = false
-			if e.Session.Ctx().Err() == nil {
-				support.LogLookupFailure(cs.log, cs.name, name, err.Error())
-			}
+			failure = err
 			break
 		}
 		if len(issuances) == 0 {
@@ -183,7 +207,7 @@ func (cs *certSpotter) query(e *et.Event, name, key string) ([]*dbt.Entity, bool
 		after = last
 	}
 
-	return cs.store(e, names), completed
+	return cs.store(e, names), after, failure
 }
 
 type certSpotterIssuance struct {
@@ -228,9 +252,14 @@ const (
 	maxAcceptableUnauthWait = 10 * time.Second
 )
 
+// errCertSpotterRefused is returned when the API refused the request (HTTP
+// 429 or 403), or when none was sent because an earlier refusal's
+// Retry-After time has not passed.
+var errCertSpotterRefused = errors.New("CertSpotter: rate limited")
+
 func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotterIssuance, error) {
 	if !cs.readyToCall() {
-		return nil, errors.New("CertSpotter: waiting out a server-directed backoff")
+		return nil, fmt.Errorf("%w: waiting out the Retry-After time", errCertSpotterRefused)
 	}
 
 	limiter := cs.unauthLimiter
@@ -285,7 +314,7 @@ func (cs *certSpotter) page(e *et.Event, name, key, after string) ([]certSpotter
 
 	if resp.StatusCode == 429 || resp.StatusCode == 403 {
 		cs.setRetryNotBefore(parseRetryAfter(resp.Header))
-		return nil, errors.New("CertSpotter: rate limited")
+		return nil, fmt.Errorf("%w: HTTP %d", errCertSpotterRefused, resp.StatusCode)
 	}
 	if reason := support.HTTPLookupFailure(resp, nil); reason != "" {
 		return nil, errors.New("CertSpotter: " + reason)

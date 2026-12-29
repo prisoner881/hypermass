@@ -792,6 +792,16 @@ SiteDossier (4.14), DNSHistory (4.15), and RDAP, WHOIS and GLEIF (4.11). Plugin 
   poll that domain again. Before 1.2.3 that paused the plugin too, so one
   complete lookup held back the domains after it (1 of 9 answered in a
   live run on 2026-12-28).
+  A domain that comes up during the pause would miss its only turn in the
+  session, so `certspotter_retry.go` holds it and asks again afterwards,
+  continuing a list from the last page fetched. The handler returns at
+  once; one goroutine per session waits. A session waits 15 minutes in
+  total at most (`certSpotterMaxWait`), and not at all when `Retry-After`
+  is longer than what is left. Held domains count as unfinished in the
+  session's `WorkItemsTotal` (`SessionStats.AddHeld`), which keeps enum
+  from starting the session-end work. Keep the limit below enum's
+  `-timeout` (30 minutes by default), because nothing else may be
+  progressing meanwhile. Without a key, nothing is held.
 - **DNSRepo** (not loaded since 1.2.2, 4.16): a non-200 or undecodable API response moves on to the next
   key and then the public page.
 

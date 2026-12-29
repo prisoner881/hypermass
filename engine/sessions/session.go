@@ -369,11 +369,7 @@ func (s *Session) calculateStats() {
 		}
 	}
 
-	ss := s.stats
-	ss.Lock()
-	ss.WorkItemsTotal = total
-	ss.WorkItemsCompleted = completed
-	ss.Unlock()
+	s.stats.SetWorkItems(completed, total)
 }
 
 type sessSemaphore struct {

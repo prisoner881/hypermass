@@ -159,6 +159,27 @@ type SessionStats struct {
 	sync.RWMutex
 	WorkItemsCompleted int `json:"workItemsCompleted"`
 	WorkItemsTotal     int `json:"workItemsTotal"`
+	// held counts work waiting outside the pipelines. See AddHeld.
+	held int
+}
+
+// AddHeld changes the number of work items that a plugin is holding outside
+// the pipelines, such as lookups waiting out a source's Retry-After. They
+// count as unfinished in WorkItemsTotal, so the enumeration does not end its
+// first pass while they wait. The plugin must bound how long it holds them,
+// and must subtract each one again.
+func (ss *SessionStats) AddHeld(n int) {
+	ss.Lock()
+	defer ss.Unlock()
+	ss.held += n
+}
+
+// SetWorkItems records the backlog's counts and adds the held items.
+func (ss *SessionStats) SetWorkItems(completed, total int) {
+	ss.Lock()
+	defer ss.Unlock()
+	ss.WorkItemsCompleted = completed
+	ss.WorkItemsTotal = total + ss.held
 }
 
 type SessionManager interface {
