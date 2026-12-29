@@ -1692,11 +1692,29 @@ connections behind pgBouncer. Requirements, in priority order:
    protocol-level prepared statements and the DSN hardcodes
    `statement_cache_capacity=256`. Below 1.21 this fails **only under
    load**, never in testing.
-3. `track_extra_parameters = statement_timeout` — **not**
-   `ignore_startup_parameters`, which accepts the connection and then
-   silently discards the setting.
-4. `default_pool_size` ~20, `max_client_conn` ≥ 500,
-   `server_reset_query_always = 0`.
+3. Set the engine's two limits in the pooler, not per client:
+
+   ```ini
+   [databases]
+   assetdb = host=DB_HOST port=5432 dbname=assetdb connect_query='SET statement_timeout = 120000; SET lock_timeout = 5000'
+
+   [pgbouncer]
+   ignore_startup_parameters = statement_timeout, lock_timeout
+   ```
+
+   The engine sends both limits when it connects, and its connections ask
+   for different values (60 s and 120 s). `ignore_startup_parameters`
+   alone accepts the connection and drops the limits, so `connect_query`
+   must set them. An earlier version of this section advised
+   `track_extra_parameters`. **Do not use it for these two:** PostgreSQL
+   does not report changes to them, so pgBouncer cannot tell what a server
+   connection has. In a test, 22 % of the queries ran with another
+   connection's limit.
+4. `default_pool_size` and `max_db_connections` below the server's
+   `max_connections`, with room for reports and pgAdmin (for a limit of
+   100: 70), `max_client_conn` ≥ 500, `server_reset_query_always = 0`.
+   Six engines at once had 30 client connections on about 18 server ones,
+   none waiting.
 
 Test with `pgbench -M prepared -c 50`.
 
