@@ -612,7 +612,7 @@ section 9.3), and follow 6.1 unless noted.
 | Source | Endpoint and auth | Pos, confidence | Notes |
 |---|---|---|---|
 | **AlienVault** | OTX `…/indicators/domain/{apex}/passive_dns`, `X-OTX-API-KEY` | FQDN 22, 70 | 1 req/s; a rejected key moves to the next key; in-scope names only; ~5 names per apex |
-| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` on a refusal (429 or 403) only; on the empty last page it is polling advice (1.2.3) |
+| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` on a refusal (429 or 403) only; on the empty last page it is polling advice (1.2.3). With a key, refused domains are held and retried after that time, for at most 15 minutes of waiting per session (MAINTAINERS 4.8) |
 | **CommonCrawl** | `collinfo.json`, then the 6 newest collections' CDX APIs | 25, 60 | Restores v4's source; up to 7 requests per apex; **still marks every lookup** |
 | **DNSDumpster** | `api.dnsdumpster.com/domain/{apex}`, `X-API-Key` (required) | 25, 80 | One page (free tier 50 records) |
 | **SubdomainCenter** | `api.subdomain.center/?domain={apex}`, optional key | 25, 70 | Restores v4's source; free tier up to 500 names |

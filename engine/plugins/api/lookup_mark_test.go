@@ -78,9 +78,11 @@ type markTestSession struct {
 	cfg     *config.Config
 	scope   et.Scope
 	clients *et.SessionHTTPClients
+	stats   et.SessionStats
+	ctx     context.Context // nil: context.Background()
 }
 
-func (s *markTestSession) Ctx() context.Context            { return context.Background() }
+func (s *markTestSession) Stats() *et.SessionStats         { return &s.stats }
 func (s *markTestSession) Log() *slog.Logger               { return discardLog() }
 func (s *markTestSession) NetSem() et.SessionSemaphone     { return noopSem{} }
 func (s *markTestSession) Config() *config.Config          { return s.cfg }
@@ -88,6 +90,13 @@ func (s *markTestSession) Scope() et.Scope                 { return s.scope }
 func (s *markTestSession) DB() repository.Repository       { return s.db }
 func (s *markTestSession) Clients() *et.SessionHTTPClients { return s.clients }
 func (s *markTestSession) Done() bool                      { return false }
+
+func (s *markTestSession) Ctx() context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.Background()
+}
 
 type nopDispatcher struct{ et.Dispatcher }
 
