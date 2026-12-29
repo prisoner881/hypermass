@@ -86,13 +86,13 @@ where the context is obvious (`support/portscan.go` means
 | Branch / tag | State |
 |---|---|
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3` and `hypermass-v1.2.4`. |
-| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). |
+| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7), #47 (6.2), #49 (`x/net`), #50 (Go 1.26.12), #51 (`phonenumbers`) and #52 (4.6). |
 | `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
-| `hypermass-v1.2.4` | Release 1.2.4 tag, on the merge of PR #45 in `hypermass-1.2` (2026-12-29). |
+| `hypermass-v1.2.4` | Release 1.2.4 tag, on the merge of PR #48 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.3` | Release 1.2.3 tag, on the merge of PR #44 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.2` | Release 1.2.2 tag, on the merge of PR #43 in `hypermass-1.2` (2026-12-28). |
 | `hypermass-v1.2.1` | Release 1.2.1 tag, on the merge of PR #42 in `hypermass-1.2` (2026-12-28). |
@@ -122,7 +122,10 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   recognized, DNSRepo no longer loaded.
 - **1.2.3 (Dec 29):** crt.sh waits 2 minutes, in its own step; CertSpotter
   backs off only when refused.
-- **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts.
+- **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts; WHOIS and
+  BGP.Tools follow `HTTPS_PROXY`; CertSpotter retries refused domains;
+  security updates of Go (1.26.12), `x/net` (v0.65.0) and `phonenumbers`
+  (v1.8.1); wappalyzergo 0.3.16.
 
 ### 1.4 People and roles
 
@@ -431,7 +434,7 @@ services are never probed.
 **Stock:** no web-technology fingerprinting.
 
 **Hypermass:** Tech-Stack (Service pos 44, 16 instances, confidence 70)
-runs Wappalyzer (`projectdiscovery/wappalyzergo` v0.3.11) over each
+runs Wappalyzer (`projectdiscovery/wappalyzergo` v0.3.16) over each
 Service's stored headers and body. For each technology: a Product
 (`Type: software`, categories in `Category`, properties `icon`, `website`,
 `cpe`), `product_used` Service→Product, a ProductRelease with `release`
@@ -457,7 +460,7 @@ one entity per product estate-wide.
   `terms_of_service`, `product_used`); an invented label (`release_used`
   was tried) is rejected silently.
 - Before bumping wappalyzergo, confirm the exported API and whether the
-  static path now evaluates DOM rules (the last three bumps: no change).
+  static path now evaluates DOM rules (the last four bumps: no change).
 - Frameworks versioned only at runtime (Vue, Next, Nuxt) cannot be
   versioned from static bytes; that is a ceiling, not a bug.
 
@@ -1310,12 +1313,12 @@ time repeatedly before it existed.
 
 ### 10.7 Dependencies (`go.mod`)
 
-- **Added:** `projectdiscovery/wappalyzergo` v0.3.11 (Tech-Stack; bumped
-  v0.2.94 → 0.3.2 → 0.3.8 → 0.3.11, no API changes; its `headless`
+- **Added:** `projectdiscovery/wappalyzergo` v0.3.16 (Tech-Stack; bumped
+  v0.2.94 → 0.3.2 → 0.3.8 → 0.3.11 → 0.3.16, no API changes; its `headless`
   subpackage needs go-rod, which is not imported, so not linked);
   `runZeroInc/recog-go` (Protocol-Probes, fingerprints embedded);
   `golang.org/x/sync` (singleflight).
-- **Moved with them:** `golang.org/x/net` (v0.62.0; `x/net/proxy` backs the
+- **Moved with them:** `golang.org/x/net` (v0.65.0; `x/net/proxy` backs the
   SOCKS5 dialer, so re-run the active-egress tests after a bump) and the
   other `x/` modules.
 - **Unchanged:** Go 1.26, asset-db v0.24.4 (must stay unmodified),

@@ -25,7 +25,7 @@ State as of **2026-12-29**: release `hypermass-v1.2.4` on `hypermass-1.2`.
 |---|---|
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
-| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.4` (the merge of PR #45) |
+| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.4` (the merge of PR #48) |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | GitHub default branch | `hypermass-1.2` (set 2026-12-03) |
@@ -134,8 +134,9 @@ branch. Confirm the build with the engine's start-up line:
 L=$(sudo find logs/amass -name '*.log' -mmin -330)
 sudo grep -hF 'engine build info' $L | tail -1 | grep -oE 'wappalyzergo=[^ ]*|vcs_revision=[^ ]*'
 ```
-(wappalyzergo `v0.3.11` means a 1.2 build; `vcs_revision` is usually
-missing because Docker builds from Git without `.git`.)
+(wappalyzergo `v0.3.16` means a build of 1.2.4 or later, `v0.3.11` one of
+1.2.0 to 1.2.3; `vcs_revision` is usually missing because Docker builds
+from Git without `.git`.)
 
 **Log hygiene:** logs go back months; always narrow the files with `find
 -mmin -N` first, then filter lines by session ID (briefing §14.1).
@@ -195,7 +196,13 @@ The full procedure is briefing §13; the short form:
 | #34 | 11-24 | `utility/dashboard.py` with a per-phase end-work row |
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
-| #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS looks up only names one label below their ICANN suffix, so cloud hosts are skipped. Tested on canned answers, not yet in an enumeration |
+| #52 | 12-29 | Hypermass 1.2.4: wappalyzergo v0.3.16; "Hostinger Horizons" is now "Hostinger AI Builder". Compared on sample pages by calling the library directly |
+| #51 | 12-29 | Hypermass 1.2.4: `nyaruka/phonenumbers` v1.8.1, which fixes GO-2026-7098 |
+| #50 | 12-29 | Hypermass 1.2.4: the image and CI build with Go 1.26.12, for the standard library's security fixes |
+| #49 | 12-29 | Hypermass 1.2.4: `golang.org/x/net` v0.65.0, which fixes GO-2026-7051 |
+| #47 | 12-29 | Hypermass 1.2.4: CertSpotter holds refused domains and retries them after `Retry-After`, waiting at most 15 minutes per session. In a trial enumeration one held domain was completed and the rest were given up at the limit, because other runs shared the key's quota |
+| #46 | 12-29 | Hypermass 1.2.4: WHOIS and BGP.Tools go through `HTTPS_PROXY` when it is set. Both were answered through a caching proxy in a trial enumeration; one WHOIS server (whois.nic.es) could not be reached, with or without the proxy |
+| #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS looks up only names one label below their ICANN suffix, so cloud hosts are skipped |
 | #44 | 12-29 | Hypermass 1.2.3: crt.sh waits 2 minutes in its own step (one request per 12 s, at most 5 at once); CertSpotter backs off only on HTTP 429 or 403. Tested on canned answers, not yet in an enumeration. A caching proxy in front of the engine must hold crt.sh requests for at least 2 minutes and allow 5 at once |
 | #43 | 12-28 | Hypermass 1.2.2: SiteDossier page addresses and pacing, DNSHistory failures unmarked, DNSRepo not loaded. Tested on canned answers, not yet in an enumeration |
 | #42 | 12-28 | Hypermass 1.2.1: Grep.App moved to its official interface; failures unmarked. Checked against the live service, not yet in an enumeration |
@@ -245,6 +252,27 @@ sudo grep -hF 'miss-list query' $L | cut -c1-400 | tail -3
    and matches with `LIKE`; check with `EXPLAIN` whether it reads the
    whole `fqdn` table per call, and if so rewrite it to the range form
    `ips_by_domains` uses.
+7. **A fresher Public Suffix List**: the compiled-in copy is from
+   2026-02-06, and the module it comes from had not refreshed it by the end
+   of 2026. Not urgent. Preferred approach: take the list from
+   publicsuffix.org, at build time or refreshed at run time with the
+   compiled-in copy as fallback, not a copy maintained by hand.
+8. **Module updates for known advisories**, for the next version:
+   govulncheck v1.11.0 (database of 2026-12-16) also lists these as
+   called. From reading the code, scanned sites and data sources cannot
+   reach any of them, so they are not urgent:
+   - `github.com/gobwas/ws` v1.5.0 (GO-2026-6940)
+   - `github.com/jackc/pgx/v5` v5.9.2 (GO-2026-5004)
+   - `github.com/klauspost/compress` v1.20.2 (GO-2026-6865)
+   - `google.golang.org/grpc` v1.83.1 (GO-2026-6061, GO-2026-6348)
+   - `github.com/go-openapi/swag/yamlutils` v0.27.1 (GO-2026-7138)
+9. **Lint findings**, for a later version: the `lint` workflow reports 31
+   when it checks the whole repository, 25 unchecked errors and 6 style
+   suggestions. Most are in tests, 15 of them in
+   `internal/net/active_egress_test.go`. The others are in
+   `engine/plugins/dns/` (`cname.go`, `ip.go`, `txt.go`), `pagelinks.go`
+   and `certharvest.go`. A push of a new branch checks everything and so
+   fails; the run for a pull request checks only new findings.
 
 ### 7.2 Suspected defects (from reading the code; unconfirmed)
 
