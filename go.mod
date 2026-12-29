@@ -23,7 +23,7 @@ require (
 	github.com/likexian/whois v1.15.7
 	github.com/likexian/whois-parser v1.24.21
 	github.com/miekg/dns v1.1.72
-	github.com/nyaruka/phonenumbers v1.7.1
+	github.com/nyaruka/phonenumbers v1.8.1
 	github.com/openrdap/rdap v0.9.1
 	github.com/owasp-amass/asset-db v0.24.4
 	github.com/owasp-amass/open-asset-model v0.15.1-0.20260306015734-5261c591eef2
