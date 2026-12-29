@@ -38,15 +38,15 @@ Built on branch `hypermass-1.2.4` and merged into `hypermass-1.2` by PR
 #45. The annotated tag `hypermass-v1.2.4` belongs on that merge commit.
 
 **PR #45 (12-29) — Domain RDAP/WHOIS: skip cloud hosts.**
-- Names under a provider's zone (`….compute.amazonaws.com`,
-  `x.cloudfront.net`, `x.azurewebsites.net`) are no longer looked up. The
-  Public Suffix List's private section made each one look like a
-  registered domain. Their DNS records and IP lookups are unchanged.
-- Names under the CentralNic suffixes, such as `example.uk.com`, are real
-  registrations and are still looked up, now at CentralNic's own RDAP and
-  WHOIS servers. Verisign, asked before, has no record of them.
-- An RDAP 404 ends the lookup instead of falling back to port 43, except
-  for CentralNic names.
+- Only names exactly one label below their ICANN suffix are looked up. The
+  Public Suffix List's private section made every cloud host
+  (`….compute.amazonaws.com`, `x.cloudfront.net`) look like a registered
+  domain. Their DNS records and IP lookups are unchanged.
+- A provider's own domain, such as `cloudfront.net`, is now looked up. It
+  was skipped before.
+- Names under suffixes that companies sell, such as `example.uk.com`, are
+  no longer looked up. The `.com` registry they were sent to has no record
+  of them.
 - *Why:* one 1.2.2 run made 946 domain RDAP lookups, almost all for cloud
   hosts, one per 5 seconds for about 80 minutes, because each 404 was
   followed by a rate-limited WHOIS query (MAINTAINERS 4.11).

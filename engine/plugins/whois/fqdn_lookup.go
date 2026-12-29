@@ -21,6 +21,7 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
+	"golang.org/x/net/publicsuffix"
 )
 
 type fqdnLookup struct {
@@ -67,6 +68,32 @@ func (r *fqdnLookup) check(e *et.Event) error {
 	return nil
 }
 
+// isRegisteredDomain reports whether the lowercase name is exactly one label
+// below its ICANN suffix, which is what a domain registry has records of.
+//
+// The Public Suffix List also has a private section: zones their owners hand
+// out names under, such as us-east-2.compute.amazonaws.com or
+// cloudfront.net. EffectiveTLDPlusOne uses it, which made every cloud host
+// look like a registered domain, and the provider's own cloudfront.net look
+// like none. Here private suffixes are stepped over until an ICANN one is
+// reached.
+//
+// For a TLD that is not on the list, PublicSuffix returns the last label
+// with icann = false. That label is then the suffix.
+func isRegisteredDomain(name string) bool {
+	suffix, icann := publicsuffix.PublicSuffix(name)
+	for !icann {
+		_, parent, found := strings.Cut(suffix, ".")
+		if !found {
+			break
+		}
+		suffix, icann = publicsuffix.PublicSuffix(parent)
+	}
+
+	label, found := strings.CutSuffix(name, "."+suffix)
+	return found && label != "" && !strings.Contains(label, ".")
+}
+
 func (r *fqdnLookup) lookup(e *et.Event, name string, since time.Time) *dbt.Entity {
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
@@ -92,11 +119,7 @@ func (r *fqdnLookup) lookup(e *et.Event, name string, since time.Time) *dbt.Enti
 
 // query tries RDAP first, falling back to the legacy WHOIS protocol
 // lookup only if RDAP has no bootstrap entry for the domain's TLD, or
-// the RDAP call itself fails. An RDAP 404 is the registry's answer that it
-// has no record of the domain, not a failure: WHOIS reads the same registry,
-// and its limiter would hold the pipeline slot for 5 seconds or more. The
-// exception is a CentralNic name (see registry_suffixes.go), where WHOIS
-// may answer what RDAP does not. Both paths converge on the same
+// the RDAP call itself fails. Both paths converge on the same
 // storeRecord() below, so downstream consumers - the DomainRecord
 // created here, and domain_record.go's contact extraction - see
 // identical structure and shape regardless of which source actually
@@ -114,16 +137,16 @@ func (r *fqdnLookup) query(e *et.Event, name string, fent *dbt.Entity, src *et.S
 		asset, rec := r.storeRecord(e, info, raw, fent, r.plugin.rdapSource)
 		return asset, rec, asset != nil
 	}
-	if errors.Is(rerr, errRDAPNotFound) && centralNicSuffix(name) == "" {
-		return nil, nil, true
-	}
 
 	info, raw, werr := r.queryWHOIS(e, name)
 	if werr == nil && info != nil {
 		asset, rec := r.storeRecord(e, info, raw, fent, src)
 		return asset, rec, asset != nil
 	}
-	if whoisAnswered(werr) {
+	// The registry has no record of the domain: answered by WHOIS, or by
+	// RDAP when the WHOIS fallback found nothing either (many registries
+	// no longer run port-43 WHOIS, so its failure is no reason to retry).
+	if whoisAnswered(werr) || errors.Is(rerr, errRDAPNotFound) {
 		return nil, nil, true
 	}
 
@@ -223,17 +246,11 @@ func (r *fqdnLookup) queryWHOIS(e *et.Event, name string) (*whoisparser.WhoisInf
 	return &info, resp, nil
 }
 
-// whoisQuery performs the port-43 WHOIS query; tests replace it. With an
-// empty server the client asks IANA for the TLD's server first.
-var whoisQuery = func(name, server string) (string, error) { return whoisclient.Whois(name, server) }
+// whoisQuery performs the port-43 WHOIS query; tests replace it.
+var whoisQuery = func(name string) (string, error) { return whoisclient.Whois(name) }
 
 func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) {
-	var server string
-	if centralNicSuffix(name) != "" {
-		server = centralNicWHOIS
-	}
-
-	resp, err := whoisQuery(name, server)
+	resp, err := whoisQuery(name)
 	if err != nil {
 		resp = ""
 		msg := fmt.Sprintf("failed to acquire the WHOIS record for %s", name)

@@ -122,8 +122,7 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   recognized, DNSRepo no longer loaded.
 - **1.2.3 (Dec 29):** crt.sh waits 2 minutes, in its own step; CertSpotter
   backs off only when refused.
-- **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts and stops at an
-  RDAP 404.
+- **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts.
 
 ### 1.4 People and roles
 
@@ -705,17 +704,15 @@ registrant; contact names became organizations.
 **Hypermass:**
 - **Domain RDAP first** (`whois/rdap.go`): the IANA bootstrap gives the
   TLD's RDAP server; the answer is mapped into the same structure WHOIS
-  produces. An RDAP failure, or a TLD without RDAP, falls back to port 43;
-  a 404 does not.
-- **Registered domains only** (`whois/registry_suffixes.go`): names under a
-  provider's zone on the Public Suffix List's private section
-  (`compute.amazonaws.com`, `cloudfront.net`) are not looked up. The
-  CentralNic suffixes (`uk.com`, `us.com`, `co.com`, …) do sell
-  registrations: names under them go to CentralNic's RDAP, then its WHOIS,
-  even after a 404.
-- **Answered** = a record stored, an RDAP 404 (except for CentralNic
-  names), or a WHOIS not-found/reserved/premium/blocked/other-domain
-  reply.
+  produces. Any RDAP error, including 404, falls back to port 43.
+- **Registered domains only:** the name must be exactly one label below its
+  ICANN suffix. The Public Suffix List's private section is ignored, so
+  cloud hosts (`x.cloudfront.net`) are skipped and the provider's own
+  `cloudfront.net` is looked up. `example.uk.com` is skipped too: finding
+  it would need its private registry's servers.
+- **Answered** = a record stored, a WHOIS not-found/reserved/premium/
+  blocked/other-domain reply, or an RDAP 404 whose WHOIS also found
+  nothing.
 - **Placeholders and privacy** (`privacy_detect.go`): placeholder
   contacts skipped in every role; detection of "On behalf of <domain>",
   "Registrant of <domain>", whoisproxy/domainsbyproxy text, identity-

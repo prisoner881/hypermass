@@ -861,19 +861,16 @@ The same rule as 4.8, with each source's notion of "answered":
   production, so a failure marked as done used to hide a block's
   ownership for a month.
 - **WHOIS** (`whois/fqdn_lookup.go`, domains): answered when either the
-  domain's RDAP server or port-43 WHOIS answered. Since 1.2.4 an RDAP 404
-  (`errRDAPNotFound`) ends the lookup without a WHOIS query, whose limiter
-  (one per 5 s) made every 404 cost 5 seconds. WHOIS no-match, reserved, premium, blocked and
+  domain's RDAP server or port-43 WHOIS answered. RDAP 404
+  (`errRDAPNotFound`) and WHOIS no-match, reserved, premium, blocked and
   domain-mismatch replies are answers; `ErrDomainLimitExceed` and
-  `ErrDomainDataInvalid` are failures.
-  `isRegisteredDomain` (`whois/registry_suffixes.go`) decides what is
-  looked up. It skips names under a dotted private suffix of the Public
-  Suffix List, which are cloud hosts, except under `centralNicSuffixes`.
-  For those, RDAP and WHOIS go to CentralNic and a 404 still tries WHOIS.
-  The other uses of `publicsuffix.EffectiveTLDPlusOne` (scope, certificate
-  names, DNS) keep the private section on purpose: without it, a
-  certificate for `x.cloudfront.net` would put all of `cloudfront.net` in
-  scope.
+  `ErrDomainDataInvalid` are failures. A 404 still tries WHOIS, because
+  some registries' RDAP servers answer 404 for names that exist.
+  Since 1.2.4 `isRegisteredDomain` decides what is looked up: names one
+  label below their ICANN suffix. The other uses of
+  `publicsuffix.EffectiveTLDPlusOne` (scope, certificate names, DNS) keep
+  the private section on purpose: without it, a certificate for
+  `x.cloudfront.net` could put all of `cloudfront.net` in scope.
 - **GLEIF** (`api/gleif/`): HTTP 404 and an empty search are
   `ErrGLEIFNotFound`, an answer. Other statuses are failures. A non-200
   used to be read as a match at confidence 100. The related-organisation

@@ -195,7 +195,7 @@ The full procedure is briefing §13; the short form:
 | #34 | 11-24 | `utility/dashboard.py` with a per-phase end-work row |
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
-| #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS skips cloud hosts, stops at an RDAP 404, and asks CentralNic about names under its suffixes (uk.com). Tested on canned answers, not yet in an enumeration |
+| #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS looks up only names one label below their ICANN suffix, so cloud hosts are skipped. Tested on canned answers, not yet in an enumeration |
 | #44 | 12-29 | Hypermass 1.2.3: crt.sh waits 2 minutes in its own step (one request per 12 s, at most 5 at once); CertSpotter backs off only on HTTP 429 or 403. Tested on canned answers, not yet in an enumeration. A caching proxy in front of the engine must hold crt.sh requests for at least 2 minutes and allow 5 at once |
 | #43 | 12-28 | Hypermass 1.2.2: SiteDossier page addresses and pacing, DNSHistory failures unmarked, DNSRepo not loaded. Tested on canned answers, not yet in an enumeration |
 | #42 | 12-28 | Hypermass 1.2.1: Grep.App moved to its official interface; failures unmarked. Checked against the live service, not yet in an enumeration |
