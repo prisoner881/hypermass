@@ -39,7 +39,7 @@ branch head, tags and open pull requests against GitHub first.
 | Open pull requests | none at the time of writing, apart from the one that carries this update |
 | Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.4` to stay on the release). Rebuilt on 2026-12-29 from `d7be5ab5`, whose code is that of 1.2.4. The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
 | Toolchain | Go 1.26.12 in the `Dockerfile` and CI; `go.mod` says 1.26.0, which is only the minimum |
-| Last verified runs | 41 live enumerations on the 1.2.4 code and 8 on the code just before PR #52, all ended with exit code 0 and without a panic (section 6). The session-end sweep still hits its 90 s limit now and then (section 6) |
+| Last verified runs | 41 live enumerations on the 1.2.4 code and 8 on the code just before PR #52, all ended with exit code 0 and without a panic (section 6). The session-end sweep's 90 s limit was still hit on 2 of 61 sweeps; fixed by PR #55 |
 
 ---
 
@@ -324,34 +324,26 @@ panic. They took 11 minutes to 8.9 hours, 37 minutes in the middle;
 three took more than 3 hours. Why the longest one took 8.9 hours has not
 been looked into.
 
-**The session-end sweep's 90 s limit: checked, and not solved.** PR #37
-(11-26) gave the sweep's query a 90 s statement timeout per chunk of 5,000
-IPs (`SET LOCAL` in a read-only transaction) and logs `slowest_chunk`,
-after a chunk of a 29,054-IP run had passed asset-db's 60 s. The 61
-sweeps logged by the test engines in that night:
+**The session-end sweep.** PR #37 (11-26) had raised its query limit from
+60 to 90 s per chunk of 5,000 IPs. Of the 61 sweeps logged that night, 2
+still passed it and walked their IPs one at a time, for 33 and 81 minutes.
+The cause: the query read every name on each shared-hosting address, and
+other companies' names are rarely in the database's cache. PR #55 asks from
+the scope's own names instead (MAINTAINERS 13.12).
 
-| Done IPs | Chunks failed | Slowest chunk | Walked one at a time | Time the walk took |
+Live on a branch build (12-29), two of them the scopes that had failed:
+
+| Done IPs | Query | Walked | Whole run | Same scope on 1.2.4 |
 |---|---|---|---|---|
-| 14,717 | 2 of 3 | 90 s (limit) | 10,000 | 81 minutes of a 211-minute run |
-| 10,574 | 1 of 3 | 90 s (limit) | 5,000 | 33 minutes of a 97-minute run |
-| 32,073 (the largest) | none | 1.2 s | 0 | none |
-| the other 58 | none | 16.6 s at most, 0.8 s in the middle | 0 | none |
+| 14,325 | 1 s | 0 | 128 minutes | 211 minutes |
+| 8,180 | 0.8 s | 0 | 36 minutes | 97 minutes |
 
-A further sweep of 5,577 IPs on another engine took 66.8 s, so it would
-have failed under the old 60 s.
+Six more, run at the same time (519 to 2,705 Done IPs), took 1 s or less
+per query and walked nothing. All eight ended with exit code 0.
 
-- The number of IPs does not decide it: the largest run was among the
-  fastest. In both failures the first chunk failed and the last one
-  succeeded.
-- **The cause is not established.** Candidates: data that is not in
-  PostgreSQL's cache yet, and addresses of shared hosting with very many
-  names, where the check "does a seed name resolve here" reads every name
-  before it can say no. `EXPLAIN (ANALYZE, BUFFERS)` on a slow chunk would
-  tell them apart.
-- No IP is lost: the walk checks the same IPs, slowly. In the first run it
-  found 5 of the 6 IPs that were requeued.
-- Proposals 1 to 3 in section 7.1 address this. Raising the limit again
-  would only move it.
+An earlier version of this document said that the walk loses no IP. That was
+not certain: an IP whose names could not be read within 5 s was skipped
+without a log line. PR #55 counts and logs them.
 
 To check a run (the engine writes the line at session end):
 ```bash
@@ -359,7 +351,7 @@ cd ~/amass-docker-compose
 L=$(sudo find logs/amass -name '*.log' -mmin -330)
 sudo grep -hF 'miss-list query' $L | cut -c1-420 | tail -3
 ```
-`failed_chunks` and `walk_ips` should be 0, and the dashboard's end-work
+`from_scope_names` should be `true`, `failed_chunks` and `walk_ips` 0, and the dashboard's end-work
 row should read `requeue (batch)`. Engines started outside the Compose
 file log as JSON to `logs/amass/catch_all/<container>.amass-net/`, where
 the fields look like `"failed_chunks":0`.
@@ -370,15 +362,11 @@ the fields look like `"failed_chunks":0`.
 
 ### 7.1 Proposed, not built (each awaits the operator's go-ahead)
 
-1. **Walk cheap filters first.** The one-at-a-time walk checks "does a
-   seed name resolve to this IP" (loads every name pointing at it) before
-   the cheap checks (fresh open ports, Protocol-Probes mark). Reordering
-   would rule out most walked IPs with one indexed lookup. Small, safe.
-2. **Split a timed-out chunk and retry halves** down to ~300 IPs, so only
-   the slice holding expensive IPs is walked.
-3. **Narrow each chunk by its tag filters first** in the SQL, then run
-   the DNS-name check only on the survivors (PostgreSQL probably already
-   does this; not guaranteed).
+1. *Done in PR #55:* the walk checks the cheap filters first.
+2. *Dropped:* splitting a timed-out chunk. With PR #55 chunks are only the
+   fallback.
+3. *Not needed:* narrowing each chunk by its tag filters first. The query
+   plan showed that PostgreSQL already does this.
 4. **Correct MAINTAINERS** where it disagrees with the code (listed in
    briefing §17).
 5. **Audit the built-in resolver list**: several are filtering resolvers
@@ -554,8 +542,7 @@ briefing §12.
    wappalyzergo have not been compared on the same site through the engine.
 5. Ask the operator what comes next. Nothing is in progress. The deferred
    work is 7.1 items 8 and 9 (small, already meant for the next version).
-   The other contained candidates are the sweep (7.1 items 1 to 3; live
-   runs show it is needed, see section 6) and, from 7.2, the banner pre-peek
-   and enum's endless wait.
+   The other contained candidates, from 7.2, are the banner pre-peek and
+   enum's endless wait.
 6. Update this document in the same change as your work, so that the next
    reader can rely on it.

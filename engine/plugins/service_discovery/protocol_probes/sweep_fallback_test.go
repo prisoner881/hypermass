@@ -89,11 +89,15 @@ func TestPostgresSQLUnwrapsSessionGuard(t *testing.T) {
 
 // stubQueries replaces the miss-list query. fail lists the 1-based chunk
 // numbers that return an error; other chunks return their IDs that are in
-// miss. It returns the chunk numbers queried.
+// miss. It returns the chunk numbers queried. The query from the scope's names
+// fails, so that the chunks are used.
 func stubQueries(t *testing.T, chunkSize int, fail []int, miss map[int64]bool) *[]int {
 	t.Helper()
-	oldChunk, oldRun := missListChunk, runMissListQuery
-	t.Cleanup(func() { missListChunk, runMissListQuery = oldChunk, oldRun })
+	oldChunk, oldRun, oldNames := missListChunk, runMissListQuery, runScopeNamesQuery
+	t.Cleanup(func() { missListChunk, runMissListQuery, runScopeNamesQuery = oldChunk, oldRun, oldNames })
+	runScopeNamesQuery = func(context.Context, *sql.DB, []int64, string, time.Time, time.Time, int) ([]string, error) {
+		return nil, errors.New("simulated failure of the query from names")
+	}
 	missListChunk = chunkSize
 
 	var mu sync.Mutex
@@ -418,7 +422,8 @@ func TestSweepBatchedAgainstPostgres(t *testing.T) {
 	}
 	out := logs.String()
 	if !strings.Contains(out, "batch miss-list query") ||
-		!strings.Contains(out, "plugin.done_ips=4 plugin.misses=1 plugin.failed_chunks=0 plugin.walk_ips=0") {
+		!strings.Contains(out, "plugin.done_ips=4 plugin.misses=1 plugin.failed_chunks=0 plugin.walk_ips=0") ||
+		!strings.Contains(out, "plugin.from_scope_names=true") {
 		t.Errorf("batched path not used:\n%s", out)
 	}
 }

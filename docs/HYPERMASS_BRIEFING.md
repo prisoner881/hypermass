@@ -395,19 +395,23 @@ terminated.
 2. **`SweepMissedIPs`**: finds IPs that finished with fresh `open_port`
    tags but no fresh Protocol-Probes mark and resubmits up to 500 of them
    (`sweepMaxResubmit`).
-   - **Batched path:** one PostgreSQL query per 5,000 Done IPs (`missListSQL`:
-     open ports, not probed, resolved from a name under a seed or runtime
-     scope domain). Chunked, indexed per-IP probes. Each chunk runs in a
-     read-only transaction that raises `statement_timeout` from asset-db's
-     60 s to 90 s with `SET LOCAL` (only for that query; a 5,000-IP chunk
-     passed 60 s on a production-size database). The summary line logs
-     `slowest_chunk`, for tuning.
+   - **From the scope's names (PR #55):** one PostgreSQL query for all Done
+     IPs (`scopeNamesSQL`): names under a seed or runtime scope domain → the
+     addresses they resolve to → Done IPs with open ports and no probe mark.
+     About 1 to 2 s on runs with 10,000 to 32,000 Done IPs.
+   - **Per IP, in chunks:** only if that query fails. The same question,
+     5,000 Done IPs at a time (`missListSQL`). Slow on shared hosting: it
+     reads every name on each address, and other companies' names are rarely
+     in the database's cache.
+   - Each query runs in a read-only transaction that raises
+     `statement_timeout` from asset-db's 60 s to 90 s with `SET LOCAL`. The
+     summary line logs `from_scope_names` and `slowest_chunk`.
    - **Walk:** each IP checked one at a time with several lookups. Used
      when the batch cannot run (SQLite), and for the IPs of a chunk whose
      query failed. After 3 failed chunks in a row the rest are walked.
-     The sweep logs why it walks. A chunk can still pass its 90 s limit:
-     2 of 61 sweeps on 2026-12-29 did, and the walk then took 33 and 81
-     minutes (HANDOFF section 6).
+     The sweep logs why it walks. It checks the cheap tags before the
+     names, and logs how many IPs it left out because their names could not
+     be read within 5 s.
    - Then it waits up to 15 min for the requeued IPs to drain.
 3. **`ForgetSession`** drops per-session state (section 7.5).
 
