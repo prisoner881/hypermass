@@ -196,7 +196,7 @@ The full procedure is briefing §13; the short form:
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
 | #47 | 12-29 | Hypermass 1.2.4: CertSpotter holds refused domains and retries them after `Retry-After`, waiting at most 15 minutes per session. In a trial enumeration one held domain was completed and the rest were given up at the limit, because other runs shared the key's quota |
-| #46 | 12-29 | Hypermass 1.2.4: WHOIS and BGP.Tools go through `HTTPS_PROXY` when it is set. Both were answered through a caching proxy in a trial enumeration; one WHOIS server's failure there is not explained yet |
+| #46 | 12-29 | Hypermass 1.2.4: WHOIS and BGP.Tools go through `HTTPS_PROXY` when it is set. Both were answered through a caching proxy in a trial enumeration; one WHOIS server (whois.nic.es) could not be reached, with or without the proxy |
 | #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS looks up only names one label below their ICANN suffix, so cloud hosts are skipped |
 | #44 | 12-29 | Hypermass 1.2.3: crt.sh waits 2 minutes in its own step (one request per 12 s, at most 5 at once); CertSpotter backs off only on HTTP 429 or 403. Tested on canned answers, not yet in an enumeration. A caching proxy in front of the engine must hold crt.sh requests for at least 2 minutes and allow 5 at once |
 | #43 | 12-28 | Hypermass 1.2.2: SiteDossier page addresses and pacing, DNSHistory failures unmarked, DNSRepo not loaded. Tested on canned answers, not yet in an enumeration |
