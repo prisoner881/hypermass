@@ -32,7 +32,9 @@ import (
 // registries have RDAP; confirmed directly against the live file that
 // .edu is not among them (Educause runs .edu independently of ICANN's
 // RDAP mandate). For any TLD not in this list, or if the RDAP query
-// itself fails, the caller falls back to the existing WHOIS path.
+// itself fails, the caller falls back to the existing WHOIS path. A 404 is
+// an answer, not a failure, and does not fall back (except for CentralNic
+// names, see registry_suffixes.go).
 //
 // The bootstrap file is fetched once per engine process (sync.Once),
 // not per session - it's a static, non-target-specific public resource,
@@ -87,8 +89,14 @@ func loadRDAPBootstrap() (map[string][]string, error) {
 // uses the literal last DNS label (e.g. "uk" for "example.co.uk"), not
 // a public-suffix-derived one - RDAP bootstrapping is about which
 // registry operates a root-zone TLD, a different question from where a
-// public suffix boundary falls.
+// public suffix boundary falls. The exception is a name CentralNic sells
+// below its own second-level domains, which the TLD's registry has no record
+// of.
 func rdapBaseURL(domain string) (string, bool) {
+	if suffix := centralNicSuffix(domain); suffix != "" {
+		return centralNicRDAP + suffix + "/", true
+	}
+
 	m, err := loadRDAPBootstrap()
 	if err != nil || m == nil {
 		return "", false

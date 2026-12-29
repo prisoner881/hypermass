@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.3`.
+`hypermass-v1.2.4`.
 
 ---
 
@@ -85,12 +85,14 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2` and `hypermass-v1.2.3`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3` and `hypermass-v1.2.4`. |
+| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). |
 | `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.4` | Release 1.2.4 tag, on the merge of PR #45 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.3` | Release 1.2.3 tag, on the merge of PR #44 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.2` | Release 1.2.2 tag, on the merge of PR #43 in `hypermass-1.2` (2026-12-28). |
 | `hypermass-v1.2.1` | Release 1.2.1 tag, on the merge of PR #42 in `hypermass-1.2` (2026-12-28). |
@@ -120,6 +122,8 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   recognized, DNSRepo no longer loaded.
 - **1.2.3 (Dec 29):** crt.sh waits 2 minutes, in its own step; CertSpotter
   backs off only when refused.
+- **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts and stops at an
+  RDAP 404.
 
 ### 1.4 People and roles
 
@@ -701,10 +705,17 @@ registrant; contact names became organizations.
 **Hypermass:**
 - **Domain RDAP first** (`whois/rdap.go`): the IANA bootstrap gives the
   TLD's RDAP server; the answer is mapped into the same structure WHOIS
-  produces. Any RDAP error, including 404, falls back to port 43.
-- **Answered** = a record stored, a WHOIS not-found/reserved/premium/
-  blocked/other-domain reply, or an RDAP 404 whose WHOIS also found
-  nothing.
+  produces. An RDAP failure, or a TLD without RDAP, falls back to port 43;
+  a 404 does not.
+- **Registered domains only** (`whois/registry_suffixes.go`): names under a
+  provider's zone on the Public Suffix List's private section
+  (`compute.amazonaws.com`, `cloudfront.net`) are not looked up. The
+  CentralNic suffixes (`uk.com`, `us.com`, `co.com`, …) do sell
+  registrations: names under them go to CentralNic's RDAP, then its WHOIS,
+  even after a 404.
+- **Answered** = a record stored, an RDAP 404 (except for CentralNic
+  names), or a WHOIS not-found/reserved/premium/blocked/other-domain
+  reply.
 - **Placeholders and privacy** (`privacy_detect.go`): placeholder
   contacts skipped in every role; detection of "On behalf of <domain>",
   "Registrant of <domain>", whoisproxy/domainsbyproxy text, identity-
@@ -1628,7 +1639,6 @@ ask before fixing):
 - Netblock RDAP re-queries answers that store nothing (6.6).
 
 **Known gaps:** RDAP records with only one event date are not stored;
-domain WHOIS is attempted on hostnames that are not registered domains;
 `unspecified IP addresses are not allowed` and empty location city or
 country errors appear a few times per run (untraced); only IP-THC retries
 after store failures; the temporary `provenance scan authorization` line;

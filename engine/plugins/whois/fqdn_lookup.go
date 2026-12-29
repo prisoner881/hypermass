@@ -21,7 +21,6 @@ import (
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
 	"github.com/owasp-amass/open-asset-model/general"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
-	"golang.org/x/net/publicsuffix"
 )
 
 type fqdnLookup struct {
@@ -40,7 +39,7 @@ func (r *fqdnLookup) check(e *et.Event) error {
 	}
 
 	name := strings.ToLower(fqdn.Name)
-	if dom, err := publicsuffix.EffectiveTLDPlusOne(name); err != nil || dom != name {
+	if !isRegisteredDomain(name) {
 		return nil
 	}
 
@@ -93,7 +92,11 @@ func (r *fqdnLookup) lookup(e *et.Event, name string, since time.Time) *dbt.Enti
 
 // query tries RDAP first, falling back to the legacy WHOIS protocol
 // lookup only if RDAP has no bootstrap entry for the domain's TLD, or
-// the RDAP call itself fails. Both paths converge on the same
+// the RDAP call itself fails. An RDAP 404 is the registry's answer that it
+// has no record of the domain, not a failure: WHOIS reads the same registry,
+// and its limiter would hold the pipeline slot for 5 seconds or more. The
+// exception is a CentralNic name (see registry_suffixes.go), where WHOIS
+// may answer what RDAP does not. Both paths converge on the same
 // storeRecord() below, so downstream consumers - the DomainRecord
 // created here, and domain_record.go's contact extraction - see
 // identical structure and shape regardless of which source actually
@@ -111,16 +114,16 @@ func (r *fqdnLookup) query(e *et.Event, name string, fent *dbt.Entity, src *et.S
 		asset, rec := r.storeRecord(e, info, raw, fent, r.plugin.rdapSource)
 		return asset, rec, asset != nil
 	}
+	if errors.Is(rerr, errRDAPNotFound) && centralNicSuffix(name) == "" {
+		return nil, nil, true
+	}
 
 	info, raw, werr := r.queryWHOIS(e, name)
 	if werr == nil && info != nil {
 		asset, rec := r.storeRecord(e, info, raw, fent, src)
 		return asset, rec, asset != nil
 	}
-	// The registry has no record of the domain: answered by WHOIS, or by
-	// RDAP when the WHOIS fallback found nothing either (many registries
-	// no longer run port-43 WHOIS, so its failure is no reason to retry).
-	if whoisAnswered(werr) || errors.Is(rerr, errRDAPNotFound) {
+	if whoisAnswered(werr) {
 		return nil, nil, true
 	}
 
@@ -220,11 +223,17 @@ func (r *fqdnLookup) queryWHOIS(e *et.Event, name string) (*whoisparser.WhoisInf
 	return &info, resp, nil
 }
 
-// whoisQuery performs the port-43 WHOIS query; tests replace it.
-var whoisQuery = func(name string) (string, error) { return whoisclient.Whois(name) }
+// whoisQuery performs the port-43 WHOIS query; tests replace it. With an
+// empty server the client asks IANA for the TLD's server first.
+var whoisQuery = func(name, server string) (string, error) { return whoisclient.Whois(name, server) }
 
 func (r *fqdnLookup) whoisRoutine(sess et.Session, name string, ch chan string) {
-	resp, err := whoisQuery(name)
+	var server string
+	if centralNicSuffix(name) != "" {
+		server = centralNicWHOIS
+	}
+
+	resp, err := whoisQuery(name, server)
 	if err != nil {
 		resp = ""
 		msg := fmt.Sprintf("failed to acquire the WHOIS record for %s", name)

@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.3, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.4, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
@@ -28,6 +29,27 @@ this file. It is rebuilt from the Git history and the pull requests:
 | 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
+
+---
+
+## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
+
+Built on branch `hypermass-1.2.4` and merged into `hypermass-1.2` by PR
+#45. The annotated tag `hypermass-v1.2.4` belongs on that merge commit.
+
+**PR #45 (12-29) — Domain RDAP/WHOIS: skip cloud hosts.**
+- Names under a provider's zone (`….compute.amazonaws.com`,
+  `x.cloudfront.net`, `x.azurewebsites.net`) are no longer looked up. The
+  Public Suffix List's private section made each one look like a
+  registered domain. Their DNS records and IP lookups are unchanged.
+- Names under the CentralNic suffixes, such as `example.uk.com`, are real
+  registrations and are still looked up, now at CentralNic's own RDAP and
+  WHOIS servers. Verisign, asked before, has no record of them.
+- An RDAP 404 ends the lookup instead of falling back to port 43, except
+  for CentralNic names.
+- *Why:* one 1.2.2 run made 946 domain RDAP lookups, almost all for cloud
+  hosts, one per 5 seconds for about 80 minutes, because each 404 was
+  followed by a rate-limited WHOIS query (MAINTAINERS 4.11).
 
 ---
 

@@ -861,10 +861,19 @@ The same rule as 4.8, with each source's notion of "answered":
   production, so a failure marked as done used to hide a block's
   ownership for a month.
 - **WHOIS** (`whois/fqdn_lookup.go`, domains): answered when either the
-  domain's RDAP server or port-43 WHOIS answered. RDAP 404
-  (`errRDAPNotFound`) and WHOIS no-match, reserved, premium, blocked and
+  domain's RDAP server or port-43 WHOIS answered. Since 1.2.4 an RDAP 404
+  (`errRDAPNotFound`) ends the lookup without a WHOIS query, whose limiter
+  (one per 5 s) made every 404 cost 5 seconds. WHOIS no-match, reserved, premium, blocked and
   domain-mismatch replies are answers; `ErrDomainLimitExceed` and
   `ErrDomainDataInvalid` are failures.
+  `isRegisteredDomain` (`whois/registry_suffixes.go`) decides what is
+  looked up. It skips names under a dotted private suffix of the Public
+  Suffix List, which are cloud hosts, except under `centralNicSuffixes`.
+  For those, RDAP and WHOIS go to CentralNic and a 404 still tries WHOIS.
+  The other uses of `publicsuffix.EffectiveTLDPlusOne` (scope, certificate
+  names, DNS) keep the private section on purpose: without it, a
+  certificate for `x.cloudfront.net` would put all of `cloudfront.net` in
+  scope.
 - **GLEIF** (`api/gleif/`): HTTP 404 and an empty search are
   `ErrGLEIFNotFound`, an answer. Other statuses are failures. A non-200
   used to be read as a match at confidence 100. The related-organisation
@@ -2167,7 +2176,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.3`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.4`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2185,6 +2194,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   SiteDossier, DNSHistory and DNSRepo (4.14–4.16). Tag: `hypermass-v1.2.2`.
 - **Hypermass 1.2.3** is `hypermass-1.2` after PR #44 (2026-12-29): crt.sh
   (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
+- **Hypermass 1.2.4** is `hypermass-1.2` after PR #45 (2026-12-29): domain
+  RDAP/WHOIS (4.11). Tag: `hypermass-v1.2.4`.
 
 ---
 
@@ -2589,8 +2600,6 @@ wait until that replay drains. That is expected.
   shows the **record's** CIDR in `from=`, not the queried netblock's
   (cosmetic; introduced by 13.5).
 - RDAP answers with only one event date are not stored (13.5).
-- Domain WHOIS is attempted on hostnames that aren't registered domains
-  (`failed to parse the WHOIS record for …trafficmanager.net`).
 - `unspecified IP addresses are not allowed`, `location city/country
   cannot be empty` errors appear a few times per run; not traced.
 - Only IP-THC retries a lookup whose names failed to store (13.6).
