@@ -121,8 +121,10 @@ address is not sensitive.
 30–50 engines on AWS EKS, one session each, against a shared PostgreSQL 17
 behind pgBouncer (transaction pooling), driven by an orchestrator through
 the engine API. Requirements are in MAINTAINERS 9.5 (pgBouncer) and
-Appendix C. Production engines should set `AMASS_ENGINE_RESOLVERS` to
-their own, unfiltered resolvers (briefing §8.1).
+Appendix C. 9.5 was corrected on 12-29 (PR #56): a pooler that uses
+`track_extra_parameters` for the timeouts should be changed. Production
+engines should set `AMASS_ENGINE_RESOLVERS` to their own, unfiltered
+resolvers (briefing §8.1).
 
 ---
 
