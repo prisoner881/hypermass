@@ -15,7 +15,7 @@ there instead of repeating it.
 3. `docs/CHANGELOG.md` when you need the history of a change.
 4. `docs/MAINTAINERS.md` for file-level detail and incident write-ups.
 
-State as of **2026-12-29**: release `hypermass-v1.2.3` on `hypermass-1.2`.
+State as of **2026-12-29**: release `hypermass-v1.2.4` on `hypermass-1.2`.
 
 ---
 
@@ -25,13 +25,13 @@ State as of **2026-12-29**: release `hypermass-v1.2.3` on `hypermass-1.2`.
 |---|---|
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
-| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.3` (the merge of PR #44) |
+| Active branch | `hypermass-1.2`; new work lands here by PR. Its latest release is `hypermass-v1.2.4` (the merge of PR #45) |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
 | GitHub default branch | `hypermass-1.2` (set 2026-12-03) |
-| Releases | `hypermass-v1.2.3` (Hypermass 1.2.3, 2026-12-29, on `hypermass-1.2`); `hypermass-v1.2.2` (Hypermass 1.2.2, 2026-12-28, on `hypermass-1.2`); `hypermass-v1.2.1` (Hypermass 1.2.1, 2026-12-28, on `hypermass-1.2`); `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
+| Releases | `hypermass-v1.2.4` (Hypermass 1.2.4, 2026-12-29, on `hypermass-1.2`); `hypermass-v1.2.3` (Hypermass 1.2.3, 2026-12-29, on `hypermass-1.2`); `hypermass-v1.2.2` (Hypermass 1.2.2, 2026-12-28, on `hypermass-1.2`); `hypermass-v1.2.1` (Hypermass 1.2.1, 2026-12-28, on `hypermass-1.2`); `hypermass-v1.2.0` (Hypermass 1.2, 2026-12-03, on `hypermass-1.2`); `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2 |
 | Open pull requests | none |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.3` to stay on the release) |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.4` to stay on the release) |
 | Last verified run | session `855e8c69…` (2026-11-26) on the 1.2 build before PR #37; see section 6 |
 
 ---
@@ -195,6 +195,7 @@ The full procedure is briefing §13; the short form:
 | #34 | 11-24 | `utility/dashboard.py` with a per-phase end-work row |
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
+| #45 | 12-29 | Hypermass 1.2.4: domain RDAP/WHOIS looks up only names one label below their ICANN suffix, so cloud hosts are skipped. Tested on canned answers, not yet in an enumeration |
 | #44 | 12-29 | Hypermass 1.2.3: crt.sh waits 2 minutes in its own step (one request per 12 s, at most 5 at once); CertSpotter backs off only on HTTP 429 or 403. Tested on canned answers, not yet in an enumeration. A caching proxy in front of the engine must hold crt.sh requests for at least 2 minutes and allow 5 at once |
 | #43 | 12-28 | Hypermass 1.2.2: SiteDossier page addresses and pacing, DNSHistory failures unmarked, DNSRepo not loaded. Tested on canned answers, not yet in an enumeration |
 | #42 | 12-28 | Hypermass 1.2.1: Grep.App moved to its official interface; failures unmarked. Checked against the live service, not yet in an enumeration |
@@ -262,7 +263,7 @@ end-work; RDAP re-querying answers that store nothing. Ask before fixing.
 - **Seed name match** (a registrant named like a seed domain counts as
   owner; would fix Mailchimp's networks being read as foreign): **on
   hold** by the operator; raise it with Phase 3.
-- **The next release** (`hypermass-v1.2.4` or `v1.3.0`) when the operator
+- **The next release** (`hypermass-v1.2.5` or `v1.3.0`) when the operator
   decides: annotated tag on the branch head, a GitHub release with notes
   since the previous tag, grouped by area with PR numbers and upgrade
   notes (MAINTAINERS Part 12).

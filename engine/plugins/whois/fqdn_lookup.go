@@ -40,7 +40,7 @@ func (r *fqdnLookup) check(e *et.Event) error {
 	}
 
 	name := strings.ToLower(fqdn.Name)
-	if dom, err := publicsuffix.EffectiveTLDPlusOne(name); err != nil || dom != name {
+	if !isRegisteredDomain(name) {
 		return nil
 	}
 
@@ -66,6 +66,32 @@ func (r *fqdnLookup) check(e *et.Event) error {
 		r.process(e, record, e.Entity, asset)
 	}
 	return nil
+}
+
+// isRegisteredDomain reports whether the lowercase name is exactly one label
+// below its ICANN suffix, which is what a domain registry has records of.
+//
+// The Public Suffix List also has a private section: zones their owners hand
+// out names under, such as us-east-2.compute.amazonaws.com or
+// cloudfront.net. EffectiveTLDPlusOne uses it, which made every cloud host
+// look like a registered domain, and the provider's own cloudfront.net look
+// like none. Here private suffixes are stepped over until an ICANN one is
+// reached.
+//
+// For a TLD that is not on the list, PublicSuffix returns the last label
+// with icann = false. That label is then the suffix.
+func isRegisteredDomain(name string) bool {
+	suffix, icann := publicsuffix.PublicSuffix(name)
+	for !icann {
+		_, parent, found := strings.Cut(suffix, ".")
+		if !found {
+			break
+		}
+		suffix, icann = publicsuffix.PublicSuffix(parent)
+	}
+
+	label, found := strings.CutSuffix(name, "."+suffix)
+	return found && label != "" && !strings.Contains(label, ".")
 }
 
 func (r *fqdnLookup) lookup(e *et.Event, name string, since time.Time) *dbt.Entity {
