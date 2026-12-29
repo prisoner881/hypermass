@@ -865,10 +865,6 @@ The same rule as 4.8, with each source's notion of "answered":
   (`errRDAPNotFound`) and WHOIS no-match, reserved, premium, blocked and
   domain-mismatch replies are answers; `ErrDomainLimitExceed` and
   `ErrDomainDataInvalid` are failures.
-  Its connections follow `HTTPS_PROXY`/`NO_PROXY` through
-  `net.NewEnvProxyDialContext`, as do BGP.Tools'. The likexian client
-  ignores the environment on its own, so keep using `whoisClient`, not
-  `whoisclient.Whois`.
 - **GLEIF** (`api/gleif/`): HTTP 404 and an empty search are
   `ErrGLEIFNotFound`, an answer. Other statuses are failures. A non-200
   used to be read as a match at confidence 100. The related-organisation
@@ -1367,6 +1363,11 @@ error path only runs when the function returns).
 
 Fix: `conn.SetDeadline(ctx.Deadline())` after the dial, reusing the
 existing budget.
+
+**Proxy (port-43 lookups).** BGP.Tools and domain WHOIS follow
+`HTTPS_PROXY`/`NO_PROXY` through `net.NewEnvProxyDialContext`. The likexian
+WHOIS client ignores the environment on its own, so keep using
+`whoisClient` in `whois/fqdn_lookup.go`, not `whoisclient.Whois`.
 
 ## 7.3 BGP.Tools mutex serialisation ("Stage 1")
 
