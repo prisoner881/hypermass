@@ -247,6 +247,11 @@ sudo grep -hF 'miss-list query' $L | cut -c1-400 | tail -3
    and matches with `LIKE`; check with `EXPLAIN` whether it reads the
    whole `fqdn` table per call, and if so rewrite it to the range form
    `ips_by_domains` uses.
+7. **A fresher Public Suffix List**: the compiled-in copy is from
+   2026-02-06, and the module it comes from had not refreshed it by the end
+   of 2026. Not urgent. Preferred approach: take the list from
+   publicsuffix.org, at build time or refreshed at run time with the
+   compiled-in copy as fallback, not a copy maintained by hand.
 
 ### 7.2 Suspected defects (from reading the code; unconfirmed)
 
