@@ -405,7 +405,9 @@ terminated.
    - **Walk:** each IP checked one at a time with several lookups. Used
      when the batch cannot run (SQLite), and for the IPs of a chunk whose
      query failed. After 3 failed chunks in a row the rest are walked.
-     The sweep logs why it walks.
+     The sweep logs why it walks. A chunk can still pass its 90 s limit:
+     2 of 61 sweeps on 2026-12-29 did, and the walk then took 33 and 81
+     minutes (HANDOFF section 6).
    - Then it waits up to 15 min for the requeued IPs to drain.
 3. **`ForgetSession`** drops per-session state (section 7.5).
 
@@ -1583,8 +1585,10 @@ Google DNS-over-HTTPS (`dns.google/resolve`) for DNS.
 
 ## 15. Building and testing
 
-- Go 1.26. `go build ./...` fails outside Docker (`internal/libpostal`
-  needs the C library); build and test `./engine/... ./config/...`.
+- Go 1.26. With CGO on, `go build ./...` fails outside Docker
+  (`internal/libpostal` needs the C library). With `CGO_ENABLED=0` the
+  whole repository builds and `go vet ./... && go test ./...` passes
+  (checked 2026-12-29).
 - `engine/plugins/load_test.go` starts every plugin against a real
   registry; run it after adding or moving a handler.
 - Most tests use SQLite asset databases in `t.TempDir()`. SQLite and
