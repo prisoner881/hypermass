@@ -42,6 +42,12 @@ to 2 s for the whole run. The old query remains as the fallback. The
 one-at-a-time walk does its cheap checks first, and logs how many IPs it
 left out because their names could not be read in time.
 
+**PR #56 (12-29) — docs: pgBouncer settings corrected.** MAINTAINERS 9.5
+advised `track_extra_parameters` for the engine's two limits. That mixes
+them up between connections: in a test, 22 % of the queries ran with another
+connection's limit. Production poolers set up that way should change to
+`connect_query`.
+
 **PR #54 (12-29) — handoff: results of the 1.2.4 runs.** 41 enumerations
 on the finished code ended cleanly. The session-end sweep's 90 s limit was
 checked: 2 of 61 sweeps still passed it and fell back to the slow walk.
