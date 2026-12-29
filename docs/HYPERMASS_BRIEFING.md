@@ -1317,7 +1317,7 @@ time repeatedly before it existed.
   subpackage needs go-rod, which is not imported, so not linked);
   `runZeroInc/recog-go` (Protocol-Probes, fingerprints embedded);
   `golang.org/x/sync` (singleflight).
-- **Moved with them:** `golang.org/x/net` (v0.62.0; `x/net/proxy` backs the
+- **Moved with them:** `golang.org/x/net` (v0.65.0; `x/net/proxy` backs the
   SOCKS5 dialer, so re-run the active-egress tests after a bump) and the
   other `x/` modules.
 - **Unchanged:** Go 1.26, asset-db v0.24.4 (must stay unmodified),
