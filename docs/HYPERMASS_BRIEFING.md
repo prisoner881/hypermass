@@ -136,9 +136,10 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   does. Every feature must work for an engine-only caller with nothing but
   the session config (no `oam_enum`, no operator scripts).
 - **The assistant** investigates, designs, writes code, tests and
-  documentation, and delivers changes (section 13). It cannot reach the
-  operator's host, database or logs; everything it learns about a run comes
-  from output the operator pastes.
+  documentation, runs live enumerations and delivers changes (section 13),
+  in one session on the operator's PC since 2026-12-29. Before that it
+  worked in the cloud, without access to the host, database or logs;
+  sections written then assume that the operator runs every command.
 
 ---
 
@@ -1487,7 +1488,8 @@ Standing instructions from the operator. Treat them as rules.
 5. **Deliver**, one of two ways depending on the session:
    - **With GitHub access** (since 1.2, when the operator asks): push the
      branch, open a PR into `hypermass-1.2` (merge commit, as for every PR
-     so far), merge it when asked, then verify;
+     so far), merge it once tests prove it (HANDOFF sections 2 and 5),
+     then verify;
    - **Without it:** send a patch (`git format-patch`) verified with `git
      am` on a clean checkout of the base, plus an apply block that checks
      the base hash, and a compare link
