@@ -86,7 +86,7 @@ where the context is obvious (`support/portscan.go` means
 | Branch / tag | State |
 |---|---|
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3` and `hypermass-v1.2.4`. |
-| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7), #47 (6.2), #49 (`x/net`), #50 (Go 1.26.12) and #51 (`phonenumbers`). |
+| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7), #47 (6.2), #49 (`x/net`), #50 (Go 1.26.12), #51 (`phonenumbers`) and #52 (4.6). |
 | `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
@@ -125,7 +125,7 @@ What each release added, in one line each (details in `CHANGELOG.md`):
 - **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts; WHOIS and
   BGP.Tools follow `HTTPS_PROXY`; CertSpotter retries refused domains;
   security updates of Go (1.26.12), `x/net` (v0.65.0) and `phonenumbers`
-  (v1.8.1).
+  (v1.8.1); wappalyzergo 0.3.16.
 
 ### 1.4 People and roles
 
@@ -434,7 +434,7 @@ services are never probed.
 **Stock:** no web-technology fingerprinting.
 
 **Hypermass:** Tech-Stack (Service pos 44, 16 instances, confidence 70)
-runs Wappalyzer (`projectdiscovery/wappalyzergo` v0.3.11) over each
+runs Wappalyzer (`projectdiscovery/wappalyzergo` v0.3.16) over each
 Service's stored headers and body. For each technology: a Product
 (`Type: software`, categories in `Category`, properties `icon`, `website`,
 `cpe`), `product_used` Service→Product, a ProductRelease with `release`
@@ -460,7 +460,7 @@ one entity per product estate-wide.
   `terms_of_service`, `product_used`); an invented label (`release_used`
   was tried) is rejected silently.
 - Before bumping wappalyzergo, confirm the exported API and whether the
-  static path now evaluates DOM rules (the last three bumps: no change).
+  static path now evaluates DOM rules (the last four bumps: no change).
 - Frameworks versioned only at runtime (Vue, Next, Nuxt) cannot be
   versioned from static bytes; that is a ceiling, not a bug.
 
@@ -1313,8 +1313,8 @@ time repeatedly before it existed.
 
 ### 10.7 Dependencies (`go.mod`)
 
-- **Added:** `projectdiscovery/wappalyzergo` v0.3.11 (Tech-Stack; bumped
-  v0.2.94 → 0.3.2 → 0.3.8 → 0.3.11, no API changes; its `headless`
+- **Added:** `projectdiscovery/wappalyzergo` v0.3.16 (Tech-Stack; bumped
+  v0.2.94 → 0.3.2 → 0.3.8 → 0.3.11 → 0.3.16, no API changes; its `headless`
   subpackage needs go-rod, which is not imported, so not linked);
   `runZeroInc/recog-go` (Protocol-Probes, fingerprints embedded);
   `golang.org/x/sync` (singleflight).

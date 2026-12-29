@@ -134,8 +134,9 @@ branch. Confirm the build with the engine's start-up line:
 L=$(sudo find logs/amass -name '*.log' -mmin -330)
 sudo grep -hF 'engine build info' $L | tail -1 | grep -oE 'wappalyzergo=[^ ]*|vcs_revision=[^ ]*'
 ```
-(wappalyzergo `v0.3.11` means a 1.2 build; `vcs_revision` is usually
-missing because Docker builds from Git without `.git`.)
+(wappalyzergo `v0.3.16` means a build of 1.2.4 or later, `v0.3.11` one of
+1.2.0 to 1.2.3; `vcs_revision` is usually missing because Docker builds
+from Git without `.git`.)
 
 **Log hygiene:** logs go back months; always narrow the files with `find
 -mmin -N` first, then filter lines by session ID (briefing §14.1).
@@ -195,6 +196,7 @@ The full procedure is briefing §13; the short form:
 | #34 | 11-24 | `utility/dashboard.py` with a per-phase end-work row |
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
+| #52 | 12-29 | Hypermass 1.2.4: wappalyzergo v0.3.16; "Hostinger Horizons" is now "Hostinger AI Builder". Compared on sample pages by calling the library directly |
 | #51 | 12-29 | Hypermass 1.2.4: `nyaruka/phonenumbers` v1.8.1, which fixes GO-2026-7098 |
 | #50 | 12-29 | Hypermass 1.2.4: the image and CI build with Go 1.26.12, for the standard library's security fixes |
 | #49 | 12-29 | Hypermass 1.2.4: `golang.org/x/net` v0.65.0, which fixes GO-2026-7051 |
@@ -255,15 +257,22 @@ sudo grep -hF 'miss-list query' $L | cut -c1-400 | tail -3
    of 2026. Not urgent. Preferred approach: take the list from
    publicsuffix.org, at build time or refreshed at run time with the
    compiled-in copy as fallback, not a copy maintained by hand.
-8. **Module updates for known advisories**, for the next version: govulncheck v1.11.0 (database
-   of 2026-12-16) also lists these as called. From reading the code,
-   scanned sites and data sources cannot reach any of them, so they are
-   not urgent:
+8. **Module updates for known advisories**, for the next version:
+   govulncheck v1.11.0 (database of 2026-12-16) also lists these as
+   called. From reading the code, scanned sites and data sources cannot
+   reach any of them, so they are not urgent:
    - `github.com/gobwas/ws` v1.5.0 (GO-2026-6940)
    - `github.com/jackc/pgx/v5` v5.9.2 (GO-2026-5004)
    - `github.com/klauspost/compress` v1.20.2 (GO-2026-6865)
    - `google.golang.org/grpc` v1.83.1 (GO-2026-6061, GO-2026-6348)
    - `github.com/go-openapi/swag/yamlutils` v0.27.1 (GO-2026-7138)
+9. **Lint findings**, for a later version: the `lint` workflow reports 31
+   when it checks the whole repository, 25 unchecked errors and 6 style
+   suggestions. Most are in tests, 15 of them in
+   `internal/net/active_egress_test.go`. The others are in
+   `engine/plugins/dns/` (`cname.go`, `ip.go`, `txt.go`), `pagelinks.go`
+   and `certharvest.go`. A push of a new branch checks everything and so
+   fails; the run for a pull request checks only new findings.
 
 ### 7.2 Suspected defects (from reading the code; unconfirmed)
 

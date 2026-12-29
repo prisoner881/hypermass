@@ -21,7 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#51 |
+| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#52 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
@@ -34,10 +34,21 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
 
-Merged into `hypermass-1.2` by PRs #45, #46, #47, #49, #50 and #51, with the
-docs in #48, merged last.
+Merged into `hypermass-1.2` by PRs #45–#47 and #49–#52, with the docs in #48,
+merged last.
 The annotated tag `hypermass-v1.2.4` belongs on the merge commit of #48, not
 on an earlier one, which would leave out part of the release.
+
+**PR #52 (12-29) — wappalyzergo v0.3.11 → v0.3.16.** No API change, and
+no other module moved.
+- 7,795 fingerprints instead of 7,724; 72 are new.
+- **Renamed product:** "Hostinger Horizons" is now "Hostinger AI Builder".
+  It is stored as a new product, so reports that filter on the old name
+  miss it.
+- Better matching of cookies, `property` meta tags and versions, so the
+  same page can give a few different technologies. Fastly was found on more
+  of the sample pages.
+- The `ng-version` workaround for Angular is still needed.
 
 **PR #51 (12-29) — Update `nyaruka/phonenumbers` to v1.8.1.**
 - Fixes GO-2026-7098, which Hypermass reaches when it stores phone numbers

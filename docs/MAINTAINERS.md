@@ -290,8 +290,8 @@ Count files when you need a number; the table below is the map.
 | Database write path (1.1) | `support/database.go` (`storeEach`), `sessions/write_guard.go` | 13.6 |
 | Unrouted networks, DNS caps, fill pacing (1.1) | `support/unrouted.go`, `support/reverse_dns.go`, `whois/bgptools/`, `dns/`, `support/owned_netblock.go`, `support/portscan.go` | 13.7–13.9 |
 
-New dependencies: `projectdiscovery/wappalyzergo` **v0.3.11** (web tech
-fingerprints; bumped from v0.2.94 to v0.3.2, v0.3.8, then v0.3.11 — see 4.3), `runZeroInc/recog-go` (service banner fingerprints,
+New dependencies: `projectdiscovery/wappalyzergo` **v0.3.16** (web tech
+fingerprints; bumped from v0.2.94 to v0.3.2, v0.3.8, v0.3.11, then v0.3.16 — see 4.3), `runZeroInc/recog-go` (service banner fingerprints,
 embedded — no external service), `golang.org/x/net` (HTML tokenizer).
 
 ---
@@ -592,7 +592,7 @@ host running nginx 1.18.0 is indistinguishable from one running 1.30.4,
 because both hang off the same global `Nginx` node.
 
 **Angular version recovery (fork addition).** wappalyzergo — at every
-released version through v0.3.11 — never evaluates `dom` and `js`
+released version through v0.3.16 — never evaluates `dom` and `js`
 fingerprint rules in the static match path (`FingerprintWithInfo`):
 `GetDOMRules()` is not called there, and `js` rules need a JS runtime.
 From v0.3.x the DOM rules are compiled only for the runtime path
@@ -624,7 +624,7 @@ versioned HTML comments — all static. Angular is the one framework where
 a DOM attribute made the version statically recoverable, hence the
 special-case handler.
 
-**wappalyzergo v0.3.11 (v0.2.94 → v0.3.2 → v0.3.8 → v0.3.11).** Straight dependency bumps;
+**wappalyzergo v0.3.16 (v0.2.94 → v0.3.2 → v0.3.8 → v0.3.11 → v0.3.16).** Straight dependency bumps;
 `New`, `FingerprintWithInfo`, `FormatAppVersion`, and the `AppInfo`
 struct are unchanged, so no calling code changed. The bump pulled newer
 `golang.org/x/{net,crypto,text,tools}` transitively. It does **not** fix
@@ -649,6 +649,15 @@ API. It adds 62 fingerprints (7,662 → 7,724) and requires `golang.org/x/net`
 v0.62.0, the only other module that moved. DOM rules are still used only
 by the runtime path, go-rod is still not linked, and the same sample
 responses give the same results as v0.3.8.
+
+The v0.3.16 bump (2026-12-29, PR #52) changes no exported API and moves no
+other module. It has 7,795 fingerprints instead of 7,724, 72 of them new.
+"Hostinger Horizons" is now "Hostinger AI Builder", so it gets a new Product
+entity. Cookies are read separately and their names ignore case, `property`
+meta tags are read, and some version rules are corrected. On 28 sample
+responses, 6 gave different technologies: Fastly on four public pages, more
+Next.js entries without Webpack on one, and Drupal and PHP from a `property`
+tag on a made-up one. SSR Angular is still found only by `detectAngular`.
 
 **Product identity (fixed 10-09).** Product IDs and ProductRelease names
 are lowercased (`support.ProductID`, `support.ProductReleaseName`), so
@@ -2210,8 +2219,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
 - **Hypermass 1.2.4** is `hypermass-1.2` after PR #48 (2026-12-29): domain
   RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2),
-  CertSpotter retries (4.8), Go 1.26.12 (11.5), `x/net` v0.65.0 and
-  `phonenumbers` v1.8.1. Tag: `hypermass-v1.2.4`.
+  CertSpotter retries (4.8), Go 1.26.12 (11.5), `x/net` v0.65.0,
+  `phonenumbers` v1.8.1 and wappalyzergo v0.3.16 (4.3). Tag: `hypermass-v1.2.4`.
 
 ---
 
