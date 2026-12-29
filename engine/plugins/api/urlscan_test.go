@@ -174,7 +174,7 @@ func TestIsValidPTRHostname(t *testing.T) {
 // 429 before it reads the key, so the plugin must not send Amass's default
 // one.
 func TestURLScanSendsClientUserAgent(t *testing.T) {
-	e, ft := newMarkTestEvent(t, fakeResp{200, `{"results":[],"total":0}`})
+	e, ft := newMarkTestEvent(t, fakeResp{status: 200, body: `{"results":[],"total":0}`})
 	p := NewURLScan().(*urlscan)
 	p.log = discardLog()
 	if err := p.checkFQDN(e); err != nil {

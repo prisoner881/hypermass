@@ -743,8 +743,8 @@ must permit FQDN→FQDN (and IPAddress→FQDN for the RDNS half).
 `GET https://otx.alienvault.com/api/v1/indicators/domain/{apex}/passive_dns`,
 header `X-OTX-API-KEY`. Source name is exactly `AlienVault` to match the
 `datasources.yaml` credential entry. `HasSLDInScope`-gated, in-scope
-hostnames only, 1 req/s. Position 22, shared with CertSpotter and
-crt.sh, so it is a `Parallel` stage (10.1). A rejected key (401/403), an
+hostnames only, 1 req/s. Position 22, shared with CertSpotter,
+so it is a `Parallel` stage (10.1). A rejected key (401/403), an
 unexpected status or an undecodable body moves on to the next key and
 leaves the name unmarked (4.8). Registered first in `load.go`'s
 `pluginNewFuncs`. Measured yield
@@ -786,7 +786,12 @@ SiteDossier (4.14), DNSHistory (4.15), and RDAP, WHOIS and GLEIF (4.11). Plugin 
   answer, since one may mean "nothing found" and retrying it would spend
   the quota.
 - **CertSpotter:** pages fetched before a failed page are stored; the
-  next session fetches the whole list again.
+  next session fetches the whole list again. Only a refusal (HTTP 429 or
+  403) pauses the plugin for the `Retry-After` time. The empty page that
+  ends every complete list carries the same header, as advice on when to
+  poll that domain again. Before 1.2.3 that paused the plugin too, so one
+  complete lookup held back the domains after it (1 of 9 answered in a
+  live run on 2026-12-28).
 - **DNSRepo** (not loaded since 1.2.2, 4.16): a non-200 or undecodable API response moves on to the next
   key and then the public page.
 
@@ -934,7 +939,7 @@ FQDN pipeline, position 37, `HasSLDInScope`-gated.
 - **Pacing:** one request per minute, from the site's robots.txt. A
   caching proxy may enforce the same delay and hold a request, so the
   plugin waits up to 2 minutes. The General client gives up on response
-  headers after 15 s whatever the context says; `patientClient` is a copy
+  headers after 15 s whatever the context says; `support.PatientClient` is a copy
   without that limit.
 - **One domain at a time** (`turn`), and 10 pages: `oam_enum` starts the
   session-end work after 30 minutes without a finished work item.
@@ -958,7 +963,30 @@ Tests for both: `scrape/paging_test.go`, with canned answers.
 `api.NewDNSRepo` is commented out in `load.go` since 1.2.2; `dnsrepo.go`
 and its tests stay in the tree. The service moved to dnsarchive.net, where
 the API is paid-only and the website's search does not allow bots. The old
-address redirects to the new home page and drops the domain.
+address redirects to the new home page and drops the domain. If it is ever
+loaded again, give it another position: 23 now belongs to crt.sh alone
+(4.17).
+
+## 4.17 `api/crtsh.go` (2-minute wait, own position, 1.2.3)
+
+FQDN pipeline, position 23, exclusive, 5 instances, `HasSLDInScope`-gated.
+
+- **Timeout:** 2 minutes from sending the request, through
+  `support.PatientClient`. Before 1.2.3 the General client's 15 s limit on
+  response headers cut most lookups off.
+- **Own position:** at 22 it shared a `Parallel` stage (10.1), where each
+  slow lookup held up AlienVault, CertSpotter and every scope domain
+  behind it. **Do not move it back to a shared position** while the
+  timeout is this long: 126 slow domains would add hours.
+- **Pacing:** one request per 12 s, from the limit of 5 per minute per IP
+  that crt.sh's operator gave in 2023, and at most 5 in flight
+  (`slots`, for the whole engine process; the instance count alone is per
+  session). Several engines behind one IP address still share crt.sh's
+  limit without knowing of each other.
+- **Cost:** a domain's later steps, and the end of the session, wait for
+  its lookup. If crt.sh hangs, every lookup takes the full 2 minutes:
+  about 5 minutes of crt.sh time for 9 domains and 52 for 126 (calculated,
+  not measured). Much of that overlaps with the slower steps after it.
 
 ---
 
@@ -1262,7 +1290,7 @@ positions (`fqdnOSINTFirst` 20 to `fqdnOSINTLast` 40). Discovered names
 skip the range and go straight to HTTP probing (`pipeline.SendData` to
 the first stage after 40). That removes the head-of-line blocking at the
 one-event-wide `Parallel` stages (10.1): a scope domain held for tens of
-seconds in crt.sh no longer holds up DNS-resolved names behind it.
+seconds in a slow source no longer holds up DNS-resolved names behind it.
 
 These names take the OSINT path:
 
@@ -1396,7 +1424,7 @@ own source name (a copy-paste slip; the adjacent `Confidence` was
 deliberately edited to 100 while the name line was not). Because
 `et.Source.Name` is what `MarkAssetMonitored` writes as `last_monitored`
 and what `StoreFQDNsWithSource` writes as the `SourceProperty`, crt.sh
-(position 22) and HackerTarget (position 25) shared a single TTL slot:
+(then position 22) and HackerTarget (position 25) shared a single TTL slot:
 whichever ran first marked it, the other skipped, and a *failed* crt.sh
 query still burned the slot for both because `check()` marks regardless
 of query outcome. Measured 153:1 in crt.sh's favour, so HackerTarget was
@@ -1682,9 +1710,8 @@ cannot burn through the whole queue.
 
 ## 10.1 `Parallel` stages serialise events (upstream)
 
-Positions 22 (CertSpotter, crt.sh — FQDN pipeline; note crt.sh's
-source-name fix in 7.5 gives it and HackerTarget independent TTL slots,
-unrelated to this serialisation issue) and 25
+Positions 22 (AlienVault, CertSpotter — FQDN pipeline; crt.sh left it for
+its own position in 1.2.3, 4.17) and 25
 (SubdomainCenter, HackerTarget, DNSDumpster, URLScan, CommonCrawl,
 **IP-THC FQDN**) have multiple handlers, so they become `Parallel`
 stages. `Parallel` handles **one event at a time** and ignores
@@ -1712,7 +1739,6 @@ across events everywhere else), but it is an upstream change.
 **Mitigated for discovered names** by the OSINT bypass gate (6.5): only
 configured and runtime scope domains enter positions 20–40, so the
 serialised stages no longer hold up the bulk of the FQDN traffic.
-AlienVault is also at position 22 (Appendix A).
 
 ## 10.2 `protocol_probes` — FIXED (was: never produced a service)
 
@@ -2050,7 +2076,8 @@ runs** with one variable changed.
 | IPAddress | 42 | http_probes ipaddr | 32 | DynamicPool |
 | IPAddress | 43 | **protocol_probes** | 16 | DynamicPool |
 | FQDN | <20 | **OSINT bypass gate** | 1 | FIFO |
-| FQDN | 22 | **AlienVault**, CertSpotter, crt.sh | *1* | **Parallel** |
+| FQDN | 22 | **AlienVault**, CertSpotter | *1* | **Parallel** |
+| FQDN | 23 | **crt.sh** | 5 | DynamicPool |
 | FQDN | 25 | SubdomainCenter, HackerTarget, DNSDumpster, URLScan, CommonCrawl, **IP-THC FQDN** | *1* | **Parallel** |
 | FQDN | 29 | **Prospeo** | 16 | DynamicPool |
 | FQDN | 41 | http_probes fqdn | 16 | DynamicPool |
@@ -2140,7 +2167,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.2`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.3`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2156,6 +2183,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   Grep.App fix (4.13). Its annotated tag is `hypermass-v1.2.1` (upstream already used `v1.2.1`).
 - **Hypermass 1.2.2** is `hypermass-1.2` after PR #43 (2026-12-28):
   SiteDossier, DNSHistory and DNSRepo (4.14–4.16). Tag: `hypermass-v1.2.2`.
+- **Hypermass 1.2.3** is `hypermass-1.2` after PR #44 (2026-12-29): crt.sh
+  (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
 
 ---
 

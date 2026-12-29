@@ -25,6 +25,7 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	"golang.org/x/time/rate"
 )
 
 // These tests run each plugin's real check() against canned HTTP responses
@@ -34,6 +35,7 @@ import (
 type fakeResp struct {
 	status int
 	body   string
+	header http.Header
 }
 
 // fakeTransport answers requests from a queue; the last entry repeats.
@@ -50,10 +52,14 @@ func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	r := f.resps[min(f.calls, len(f.resps)-1)]
 	f.calls++
 	f.last = req
+	hdr := r.header
+	if hdr == nil {
+		hdr = http.Header{}
+	}
 	return &http.Response{
 		StatusCode: r.status,
 		Status:     http.StatusText(r.status),
-		Header:     http.Header{},
+		Header:     hdr,
 		Body:       io.NopCloser(strings.NewReader(r.body)),
 		Request:    req,
 	}, nil
@@ -157,8 +163,8 @@ type markPlugin struct {
 }
 
 var (
-	ok200 = func(body string) fakeResp { return fakeResp{200, body} }
-	fail  = func(status int) fakeResp { return fakeResp{status, "error"} }
+	ok200 = func(body string) fakeResp { return fakeResp{status: 200, body: body} }
+	fail  = func(status int) fakeResp { return fakeResp{status: status, body: "error"} }
 )
 
 func markPlugins() []markPlugin {
@@ -311,6 +317,38 @@ func TestCertSpotterKeepsPagesBeforeFailure(t *testing.T) {
 	}
 }
 
+// CertSpotter sends Retry-After with the empty page that ends every
+// complete list: it says when to look for new certificates of that domain.
+// Only a refusal (429 or 403) may hold back the other domains.
+func TestCertSpotterBacksOffOnlyWhenRefused(t *testing.T) {
+	hour := http.Header{"Retry-After": {"3600"}}
+	cases := []struct {
+		name  string
+		resp  fakeResp
+		ready bool
+	}{
+		{"end of the list", fakeResp{status: 200, body: `[]`, header: hour}, true},
+		{"rate limited", fakeResp{status: 429, header: hour}, false},
+		{"forbidden", fakeResp{status: 403, header: hour}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := NewCertSpotter().(*certSpotter)
+			p.log = discardLog()
+			e, _ := newMarkTestEvent(t, tc.resp)
+			if err := p.check(e); err != nil {
+				t.Fatalf("check returned an error: %v", err)
+			}
+			if got := p.readyToCall(); got != tc.ready {
+				t.Errorf("ready for the next domain = %v, want %v", got, tc.ready)
+			}
+			if got := marked(e, p.source); got != tc.ready {
+				t.Errorf("marked = %v, want %v", got, tc.ready)
+			}
+		})
+	}
+}
+
 // A name already marked within the TTL is not queried again.
 func TestMarkedNameIsNotQueriedAgain(t *testing.T) {
 	p := NewCrtsh().(*crtsh)
@@ -327,6 +365,7 @@ func TestMarkedNameIsNotQueriedAgain(t *testing.T) {
 func TestFailedLookupIsRetried(t *testing.T) {
 	p := NewCrtsh().(*crtsh)
 	p.log = discardLog()
+	p.rlimit.SetLimit(rate.Inf)
 	e, ft := newMarkTestEvent(t, fail(502), ok200(`[]`))
 	_ = p.check(e)
 	_ = p.check(e)

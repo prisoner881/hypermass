@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.2`.
+`hypermass-v1.2.3`.
 
 ---
 
@@ -85,11 +85,13 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1` and `hypermass-v1.2.2`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2` and `hypermass-v1.2.3`. |
+| `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.3` | Release 1.2.3 tag, on the merge of PR #44 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.2` | Release 1.2.2 tag, on the merge of PR #43 in `hypermass-1.2` (2026-12-28). |
 | `hypermass-v1.2.1` | Release 1.2.1 tag, on the merge of PR #42 in `hypermass-1.2` (2026-12-28). |
 | `hypermass-v1.2.0` | Release 1.2 tag, on `hypermass-1.2` (2026-12-03). Includes everything from 1.1. |
@@ -116,6 +118,8 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   interface.
 - **1.2.2 (Dec 28):** SiteDossier repaired, DNSHistory failures
   recognized, DNSRepo no longer loaded.
+- **1.2.3 (Dec 29):** crt.sh waits 2 minutes, in its own step; CertSpotter
+  backs off only when refused.
 
 ### 1.4 People and roles
 
@@ -608,7 +612,7 @@ section 9.3), and follow 6.1 unless noted.
 | Source | Endpoint and auth | Pos, confidence | Notes |
 |---|---|---|---|
 | **AlienVault** | OTX `…/indicators/domain/{apex}/passive_dns`, `X-OTX-API-KEY` | FQDN 22, 70 | 1 req/s; a rejected key moves to the next key; in-scope names only; ~5 names per apex |
-| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` |
+| **CertSpotter** | `api.certspotter.com/v1/issuances`, optional `Authorization: Bearer` | 22, 100 | Pages until empty; one page per 2.4 h without a key (process-wide), so **needs a key** in practice; honours `Retry-After` on a refusal (429 or 403) only; on the empty last page it is polling advice (1.2.3) |
 | **CommonCrawl** | `collinfo.json`, then the 6 newest collections' CDX APIs | 25, 60 | Restores v4's source; up to 7 requests per apex; **still marks every lookup** |
 | **DNSDumpster** | `api.dnsdumpster.com/domain/{apex}`, `X-API-Key` (required) | 25, 80 | One page (free tier 50 records) |
 | **SubdomainCenter** | `api.subdomain.center/?domain={apex}`, optional key | 25, 70 | Restores v4's source; free tier up to 500 names |
@@ -638,7 +642,10 @@ and passive DNS find names no other source has.
   slot (section 2), so whichever ran first marked it and the other
   skipped; HackerTarget was effectively dark, and its findings were filed
   under the wrong source. Fixed to `crt.sh`. **Lesson:** a source name is
-  a TTL key; never reuse one.
+  a TTL key; never reuse one. Since 1.2.3 it waits up to 2 minutes (was
+  15 s, too short for most answers) at **its own position**, 23, with one
+  request per 12 s and at most 5 at once. Keep it out of shared positions:
+  there, slow lookups add up domain by domain (MAINTAINERS 4.17).
 - **HackerTarget:** its "API count exceeded" notice (plain text, HTTP 200)
   is a failure; other plain text is still an answer (retrying would spend
   the quota).
@@ -1657,7 +1664,8 @@ provider-ASN list (policy says no).
 | FQDN | 10 / 11 | Horizontals / Known-FQDN |
 | FQDN | 14 | WHOIS-FQDN (domain RDAP, then port 43) |
 | FQDN | gate | OSINT bypass, before the first position ≥ 20 |
-| FQDN | 22 | AlienVault, CertSpotter, crt.sh |
+| FQDN | 22 | AlienVault, CertSpotter |
+| FQDN | 23 | crt.sh |
 | FQDN | 24 | Grep.App |
 | FQDN | 25 | SubdomainCenter, HackerTarget, DNSDumpster, URLScan, CommonCrawl, IP-THC |
 | FQDN | 29 | Prospeo |

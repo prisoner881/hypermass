@@ -122,7 +122,7 @@ func enrichAll(body map[string]any) fakeResp {
 }
 
 func prospeoError(code string) fakeResp {
-	return fakeResp{400, `{"error":true,"error_code":"` + code + `"}`}
+	return fakeResp{status: 400, body: `{"error":true,"error_code":"` + code + `"}`}
 }
 
 // newProspeoTest returns the plugin and an example.com event whose requests
@@ -297,7 +297,7 @@ func TestProspeoFailuresAreNotMarked(t *testing.T) {
 			if path == "/account-information" {
 				return accountReply(100)
 			}
-			return fakeResp{429, `{"error":true,"error_code":"RATE_LIMITED"}`}
+			return fakeResp{status: 429, body: `{"error":true,"error_code":"RATE_LIMITED"}`}
 		}, []string{"GET /account-information", "POST /search-person"}},
 		{"out of credits while enriching", 0, func(path string, body map[string]any) fakeResp {
 			switch path {
