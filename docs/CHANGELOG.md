@@ -21,7 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#48 |
+| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#50 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
@@ -34,9 +34,23 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
 
-Merged into `hypermass-1.2` by PRs #45, #46 and #47, with the docs in #48.
+Merged into `hypermass-1.2` by PRs #45, #46, #47, #49 and #50, with the docs
+in #48, merged last.
 The annotated tag `hypermass-v1.2.4` belongs on the merge commit of #48, not
 on an earlier one, which would leave out part of the release.
+
+**PR #50 (12-29) — Build with Go 1.26.12.**
+- The `Dockerfile` and the CI workflows use Go 1.26.12, the latest 1.26
+  patch release, instead of 1.26.0. `go.mod` still declares 1.26.0, which
+  is only the minimum: use 1.26.12 or later to build from source.
+- *Why:* the standard library's security fixes since 1.26.0. govulncheck
+  listed 41 of its vulnerabilities as called by Hypermass, and now none.
+
+**PR #49 (12-29) — Update `golang.org/x/net` to v0.65.0.**
+- Fixes GO-2026-7051, which Hypermass can reach, and GO-2026-7052, which
+  it cannot. `golang.org/x/sync` and six indirect `golang.org/x` modules
+  moved with it. The Public Suffix List in it is unchanged.
+- The module advisories still open are in HANDOFF 7.1.
 
 **PR #47 (12-29) — CertSpotter: retry refused domains in the same run.**
 - Domains that come up while CertSpotter's `Retry-After` time runs are held

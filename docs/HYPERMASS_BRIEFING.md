@@ -86,7 +86,7 @@ where the context is obvious (`support/portscan.go` means
 | Branch / tag | State |
 |---|---|
 | `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3` and `hypermass-v1.2.4`. |
-| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7) and #47 (6.2). |
+| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7), #47 (6.2), #49 (`x/net`) and #50 (Go 1.26.12). |
 | `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
 | `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
 | `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
@@ -123,7 +123,8 @@ What each release added, in one line each (details in `CHANGELOG.md`):
 - **1.2.3 (Dec 29):** crt.sh waits 2 minutes, in its own step; CertSpotter
   backs off only when refused.
 - **1.2.4 (Dec 29):** domain RDAP/WHOIS skips cloud hosts; WHOIS and
-  BGP.Tools follow `HTTPS_PROXY`; CertSpotter retries refused domains.
+  BGP.Tools follow `HTTPS_PROXY`; CertSpotter retries refused domains;
+  security updates of Go (1.26.12) and `x/net` (v0.65.0).
 
 ### 1.4 People and roles
 

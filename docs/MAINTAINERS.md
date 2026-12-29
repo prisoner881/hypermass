@@ -2067,7 +2067,9 @@ WHERE t.property_name = 'IP-THC';
 `go.mod` declares `go 1.26.0`, inherited from upstream. This is the
 module's own directive, not a dependency — no pinning will move it, and
 the toolchain auto-download fetches from `proxy.golang.org`. `gofmt`
-works regardless.
+works regardless. It is only the minimum: the `Dockerfile` and the CI
+workflows name the Go version that Hypermass is built with (1.26.12 since
+PR #50). Raise all of them together for a Go security release.
 
 Where logic can be isolated, extract it into a standalone test package
 and run with `-race`. This has caught real bugs, including one in a test
@@ -2207,8 +2209,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Hypermass 1.2.3** is `hypermass-1.2` after PR #44 (2026-12-29): crt.sh
   (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
 - **Hypermass 1.2.4** is `hypermass-1.2` after PR #48 (2026-12-29): domain
-  RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2) and
-  CertSpotter retries (4.8). Tag: `hypermass-v1.2.4`.
+  RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2),
+  CertSpotter retries (4.8), Go 1.26.12 (11.5) and `x/net` v0.65.0. Tag: `hypermass-v1.2.4`.
 
 ---
 
