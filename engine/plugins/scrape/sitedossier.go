@@ -185,7 +185,7 @@ func (sd *siteDossier) request(e *et.Event, url string) (*amasshttp.Response, er
 	e.Session.NetSem().Acquire()
 	defer e.Session.NetSem().Release()
 	return amasshttp.RequestWebPage(ctx,
-		patientClient(e.Session.Clients().General, siteDossierTimeout), &amasshttp.Request{URL: url})
+		support.PatientClient(e.Session.Clients().General, siteDossierTimeout), &amasshttp.Request{URL: url})
 }
 
 // siteDossierPageURL returns the address of a page, counted from 1. The
@@ -207,20 +207,6 @@ func siteDossierHasPage(body, name string, page int) bool {
 	re, err := regexp.Compile(fmt.Sprintf(`(?i)/parentdomain/%s/%d\b`,
 		regexp.QuoteMeta(name), siteDossierOffset(page)))
 	return err == nil && re.MatchString(body)
-}
-
-// patientClient returns a copy of the client that waits up to d for an
-// answer. The session's General client stops waiting for the response
-// headers after 15 seconds, whatever the request's context allows.
-func patientClient(client *http.Client, d time.Duration) *http.Client {
-	c := *client
-	c.Timeout = d
-	if tr, ok := client.Transport.(*http.Transport); ok {
-		tr = tr.Clone()
-		tr.ResponseHeaderTimeout = d
-		c.Transport = tr
-	}
-	return &c
 }
 
 func (sd *siteDossier) store(e *et.Event, names []string) []*dbt.Entity {

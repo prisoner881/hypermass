@@ -22,19 +22,32 @@ import (
 	"golang.org/x/time/rate"
 )
 
+const (
+	// crtshTimeout is how long a lookup may take: crt.sh often needs far
+	// more than the General client's 15 seconds.
+	crtshTimeout = 2 * time.Minute
+	// crtshInterval keeps to 5 requests per minute, the per-IP limit that
+	// crt.sh's operator gave in 2023.
+	crtshInterval = 12 * time.Second
+	// crtshMaxInFlight is the most lookups waiting on crt.sh at once, across
+	// all sessions of the engine. The pacing alone would allow about 10.
+	crtshMaxInFlight = 5
+)
+
 type crtsh struct {
 	name   string
 	log    *slog.Logger
 	rlimit *rate.Limiter
 	source *et.Source
+	// slots holds one token per request in flight.
+	slots chan struct{}
 }
 
 func NewCrtsh() et.Plugin {
-	limit := rate.Every(2 * time.Second)
-
 	return &crtsh{
 		name:   "crt.sh",
-		rlimit: rate.NewLimiter(limit, 1),
+		rlimit: rate.NewLimiter(rate.Every(crtshInterval), 1),
+		slots:  make(chan struct{}, crtshMaxInFlight),
 		source: &et.Source{
 			// Was "HackerTarget". That name is hackertarget.go's own
 			// source, and et.Source.Name is what MarkAssetMonitored
@@ -60,10 +73,13 @@ func (c *crtsh) Start(r et.Registry) error {
 	c.log = r.Log().WithGroup("plugin").With("name", c.name)
 
 	if err := r.RegisterHandler(&et.Handler{
-		Plugin:       c,
-		Name:         c.name + "-Handler",
-		Position:     22,
-		MaxInstances: support.MidHandlerInstances,
+		Plugin: c,
+		Name:   c.name + "-Handler",
+		// Alone at its position: in a shared one, a slow lookup would hold
+		// up the other sources and every scope domain queued behind it.
+		Position:     23,
+		Exclusive:    true,
+		MaxInstances: crtshMaxInFlight,
 		Transforms:   []string{string(oam.FQDN)},
 		EventType:    oam.FQDN,
 		Callback:     c.check,
@@ -112,18 +128,11 @@ func (c *crtsh) check(e *et.Event) error {
 // query reports whether crt.sh answered; check() marks the name monitored
 // only then (see support.HTTPLookupFailure).
 func (c *crtsh) query(e *et.Event, name string) ([]*dbt.Entity, bool) {
-	_ = c.rlimit.Wait(e.Session.Ctx())
-	e.Session.NetSem().Acquire()
-
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
-
-	resp, err := amasshttp.RequestWebPage(ctx, e.Session.Clients().General, &amasshttp.Request{
-		URL: "https://crt.sh/?CN=" + name + "&output=json&exclude=expired",
-	})
-	e.Session.NetSem().Release()
+	resp, err := c.request(e, name)
 	if reason := support.HTTPLookupFailure(resp, err); reason != "" {
-		support.LogLookupFailure(c.log, c.name, name, reason)
+		if e.Session.Ctx().Err() == nil {
+			support.LogLookupFailure(c.log, c.name, name, reason)
+		}
 		return nil, false
 	}
 
@@ -149,6 +158,31 @@ func (c *crtsh) query(e *et.Event, name string) ([]*dbt.Entity, bool) {
 	}
 
 	return c.store(e, names), true
+}
+
+// request takes a slot, waits its turn and asks crt.sh. The timeout starts
+// only when the request is sent.
+func (c *crtsh) request(e *et.Event, name string) (*amasshttp.Response, error) {
+	select {
+	case <-e.Session.Ctx().Done():
+		return nil, e.Session.Ctx().Err()
+	case c.slots <- struct{}{}:
+	}
+	defer func() { <-c.slots }()
+
+	if err := c.rlimit.Wait(e.Session.Ctx()); err != nil {
+		return nil, err
+	}
+
+	e.Session.NetSem().Acquire()
+	defer e.Session.NetSem().Release()
+
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), crtshTimeout)
+	defer cancel()
+	return amasshttp.RequestWebPage(ctx,
+		support.PatientClient(e.Session.Clients().General, crtshTimeout), &amasshttp.Request{
+			URL: "https://crt.sh/?CN=" + name + "&output=json&exclude=expired",
+		})
 }
 
 func (c *crtsh) store(e *et.Event, names []string) []*dbt.Entity {

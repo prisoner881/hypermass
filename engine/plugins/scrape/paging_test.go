@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -146,28 +145,6 @@ func TestSiteDossierKeepsRequestedDelay(t *testing.T) {
 	p := NewSiteDossier().(*siteDossier)
 	if got, want := p.rlimit.Limit(), rate.Every(time.Minute); got != want || p.rlimit.Burst() != 1 {
 		t.Errorf("limit = %v burst %d, want %v burst 1", got, p.rlimit.Burst(), want)
-	}
-}
-
-// The General client gives up on the response headers long before a queued
-// request gets its turn; the copy must wait and must not change the original.
-func TestPatientClientWaitsForSlowHeaders(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		time.Sleep(300 * time.Millisecond)
-	}))
-	defer ts.Close()
-
-	tr := &http.Transport{ResponseHeaderTimeout: 50 * time.Millisecond, DisableKeepAlives: true}
-	general := &http.Client{Transport: tr, Timeout: 100 * time.Millisecond}
-
-	resp, err := patientClient(general, 10*time.Second).Get(ts.URL)
-	if err != nil {
-		t.Fatalf("the patient client gave up: %v", err)
-	}
-	_ = resp.Body.Close()
-	if resp, err := general.Get(ts.URL); err == nil {
-		_ = resp.Body.Close()
-		t.Error("the general client's timeouts were changed")
 	}
 }
 

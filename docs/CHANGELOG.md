@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.2, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.3, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
 | 1.2 | `hypermass-v1.2.0` on `hypermass-1.2` (released 2026-12-03; includes 1.1) | 2026-11-24 → 12-03 | #33–#39 |
@@ -30,11 +31,24 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## Hypermass 1.2.3 (in progress)
+## Hypermass 1.2.3 (`hypermass-v1.2.3`, 2026-12-29)
 
-Being built on branch `hypermass-1.2.3`; not merged or tagged yet.
+Built on branch `hypermass-1.2.3` and merged into `hypermass-1.2` by PR
+#44. The annotated tag `hypermass-v1.2.3` belongs on that merge commit.
 
-**CertSpotter: back off only when refused.**
+**PR #44 (12-29) — crt.sh: wait 2 minutes, in its own step.**
+- Hypermass gave up on crt.sh after 15 seconds, the General client's limit
+  for response headers. It now waits up to 2 minutes, for crt.sh only.
+- crt.sh moved from FQDN position 22, shared with AlienVault and
+  CertSpotter, to position 23 on its own. A shared position handles one
+  domain at a time, so 2-minute waits there would have added up domain by
+  domain. Now they overlap, at most 5 at once.
+- One request every 12 seconds (was 2): crt.sh's operator gave the per-IP
+  limit as 5 requests per minute in 2023.
+- *Why:* all 9 lookups of a live run on 2026-12-28 failed, although the
+  caching proxy later received answers for 8 of them (MAINTAINERS 4.17).
+
+**PR #44 (12-29) — CertSpotter: back off only when refused.**
 - The API ends every complete list with an empty page whose `Retry-After`
   header says when to poll that domain again. The plugin took it for a
   rate limit and stopped asking about any domain until then. Now only

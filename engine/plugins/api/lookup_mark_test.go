@@ -25,6 +25,7 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	"golang.org/x/time/rate"
 )
 
 // These tests run each plugin's real check() against canned HTTP responses
@@ -364,6 +365,7 @@ func TestMarkedNameIsNotQueriedAgain(t *testing.T) {
 func TestFailedLookupIsRetried(t *testing.T) {
 	p := NewCrtsh().(*crtsh)
 	p.log = discardLog()
+	p.rlimit.SetLimit(rate.Inf)
 	e, ft := newMarkTestEvent(t, fail(502), ok200(`[]`))
 	_ = p.check(e)
 	_ = p.check(e)
