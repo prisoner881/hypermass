@@ -93,7 +93,7 @@ func TestSeedScopedIPIncludesRuntimeScopeDomains(t *testing.T) {
 		{"cdn.unrelated.io", "203.0.113.13", false},        // not in scope
 	}
 	for _, c := range cases {
-		if got := seedScopedIP(s, resolvedIP(t, s, c.name, c.addr)); got != c.want {
+		if got, _ := seedScopedIP(s, resolvedIP(t, s, c.name, c.addr)); got != c.want {
 			t.Errorf("seedScopedIP(%s via %s) = %v, want %v", c.addr, c.name, got, c.want)
 		}
 	}

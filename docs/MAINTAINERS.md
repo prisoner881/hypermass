@@ -1873,24 +1873,12 @@ FQDN pipeline, get a `Protocol-Probes` mark never. `SweepMissedIPs`
 lists Done IPs with `open_port` and no mark inside the transform TTL,
 gates on seed-scoped FQDNs, and `ResubmitEvent`s them (cap 500).
 
-On Postgres the sweep uses one batch query per chunk of Done IPs
-(`sweep_query.go`). It starts from each Done IP and checks the
-`open_port` and `last_monitored` tags, then looks for an incoming
-`dns_record` edge from an FQDN under a seed domain. Every step is an index
-probe keyed by that IP, so the cost follows the number of Done IPs, not
-the size of the database. IDs go in chunks of `missListChunk` (5,000),
-each statement under a 90 s `statement_timeout` set with `SET LOCAL`
-(13.11), and the loop stops at the requeue cap.
-
-The first version joined seed domains to `fqdn` with
-`reverse_fqdn LIKE reverse(domain) || '.%'`. A pattern built from a column
-cannot use the index inside a join, so it read the whole `fqdn` table,
-timed out on large databases, and the sweep fell back to the old serial
-walk. That walk calls `ResolvingFQDNs` per Done IP: slow (minutes) on
-CloudFront-scale fan-in, and it contends with the asset-db writer. It is
-still the fallback, logged as `batch miss-list query failed; falling back
-to per-IP walk`. Confirmed on a large university's end-work with no
-fallback. Dashboard `requeue queue` = candidate count, not leased work.
+On Postgres the sweep asks one query for all Done IPs, starting from the
+names in the session's scope (`scopeNamesSQL` in `sweep_query.go`, 13.12).
+If that fails, it asks per IP, in chunks of `missListChunk` (5,000)
+(`missListSQL`, 13.11), and the IPs of a failed chunk are walked one at a
+time. Every query runs under a 90 s `statement_timeout` set with `SET
+LOCAL`. Dashboard `requeue queue` = candidate count, not leased work.
 Do not confuse it with 7.4 stranded FQDN leases.
 
 Cost of the HTTP-Probes change: assets with genuinely no open ports are
@@ -2146,7 +2134,7 @@ after 40 (6.5).
 | `ownedMinPrefixBits` | 16 | `support/owned_netblock.go` |
 | `ambientAdmitMinPrefixBits` | 20 | `support/owned_netblock.go` |
 | `missListChunk` | 5000 Done IPs per statement | `protocol_probes/sweep_query.go` |
-| `missListStatementTimeout` | 90 s per chunk (asset-db's connection default is 60 s) | `protocol_probes/sweep_query.go` |
+| `missListStatementTimeout` | 90 s per query (asset-db's connection default is 60 s) | `protocol_probes/sweep_query.go` |
 | `fqdnOSINTFirst` / `fqdnOSINTLast` | 20 / 40 | `registry/osint_bypass.go` |
 | DNS attempts per query | 6 | `support/resolvers.go` |
 | `lookupFailureInterval` | 1 minute per plugin | `support/lookup.go` |
@@ -2680,3 +2668,49 @@ setting inside and after the transaction on PostgreSQL.
 
 **Dashboard:** `utility/dashboard.py` labels the row `requeue (batch)` when
 `candidates` ≤ 500 and `requeue (walk)` otherwise.
+
+## 13.12 Session-end sweep: asking from the scope's names (PR #55)
+
+**The defect.** 13.11's query starts from each Done IP and reads the names
+that resolve to it until one is in scope. On a shared-hosting address
+nearly all of those names belong to other companies, often thousands per
+address, so they are rarely in PostgreSQL's cache. On 2026-12-29, 2 of 61
+sweeps passed 90 s on 5,000-IP chunks and walked 5,000 and 10,000 IPs, for
+33 and 81 minutes. Replaying the slow chunks showed:
+- the tag filters already ran first: 5,000 IPs became 439;
+- those 439 had about 54,000 names, each needing an edge, an entity and an
+  fqdn row;
+- with the rows cached the chunk took 3 s. On a chunk whose rows had partly
+  left the cache, 33 of 36 s were 2,648 disk reads of about 12 ms.
+
+**The fix.** `scopeNamesSQL` goes the other way: names under the scope's
+domains → the addresses they resolve to → the Done IPs among those → the tag
+filters. The session has just read or written those rows. One statement
+covers the whole Done list: about 1 to 2 s for the runs with 10,567, 14,717
+and 32,073 Done IPs.
+
+- **Why this works now.** An earlier version also started from the domains,
+  with `reverse_fqdn LIKE <column> || '.%'`. A pattern built from a column
+  cannot use the index inside a join, so it read the whole table. A range
+  with the operators of asset-db's `text_pattern_ops` index can:
+  `reverse_fqdn ~>=~ 'com.example.' AND reverse_fqdn ~<~ 'com.example/'`
+  (`/` follows `.` in byte order). The index comes with stock asset-db
+  (`009_fqdn.sql`).
+- **Same answer.** Both queries selected the same IPs in a check of 1,500
+  addresses from three real runs, and in
+  `TestScopeNamesQueryMatchesPerIPQuery` (needs
+  `HYPERMASS_TEST_POSTGRES_DSN`).
+- **Known limit.** The cost follows the number of names in scope. A scope
+  domain with 66,000 stored names passed 90 s when its rows were not
+  cached. The sweep then logs `miss-list query from the scope's names
+  failed; asking per IP instead` and works as in 13.11.
+
+**The walk** now checks open ports and the Protocol-Probes mark before the
+names. An IP whose names cannot be read within 5 s was skipped silently; it
+is still left out, but counted and logged (`some IPs were left out: their
+names could not be read in time`, with `ips`).
+
+**Log.** `batch miss-list query` adds `from_scope_names`; `slowest_chunk` is
+then the time of that one query.
+
+**Tests:** `protocol_probes/sweep_names_test.go`.

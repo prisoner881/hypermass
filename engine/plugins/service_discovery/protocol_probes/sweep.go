@@ -23,6 +23,10 @@ const (
 	sweepMaxResubmit = 500
 )
 
+// seedScopedTimeout bounds reading the names that resolve to one IP. Tests
+// shorten it.
+var seedScopedTimeout = 5 * time.Second
+
 // SweepMissedIPs is the session-end catch-up for Protocol-Probes.
 //
 // It runs only against IPs that this session already processed
@@ -79,7 +83,8 @@ func SweepMissedIPs(s et.Session, d et.Dispatcher) {
 		log.Info("batch miss-list query",
 			"done_ips", len(ids), "misses", len(misses),
 			"failed_chunks", res.failedChunks, "walk_ips", len(walk),
-			"slowest_chunk", res.slowest.Round(100*time.Millisecond).String())
+			"slowest_chunk", res.slowest.Round(100*time.Millisecond).String(),
+			"from_scope_names", res.fromNames)
 	} else {
 		walk = ids
 		log.Warn("batched miss-list query not available; checking every Done IP one at a time",
@@ -88,7 +93,7 @@ func SweepMissedIPs(s et.Session, d et.Dispatcher) {
 	support.SetEndWorkCandidates(s, len(misses)+len(walk))
 	support.SetEndWorkPhase(s, "requeue")
 
-	var submitted int
+	var submitted, undecided int
 	capLogged := false
 	// requeue submits ids, checking each against the walk's filters unless
 	// skipFilters is set. It returns false when the session ended.
@@ -119,14 +124,20 @@ func SweepMissedIPs(s et.Session, d et.Dispatcher) {
 			}
 
 			if !skipFilters {
-				if !seedScopedIP(s, ent) {
-					continue
-				}
+				// Cheap checks first: the last one loads every name that
+				// resolves to the IP, thousands on shared hosting.
 				ports := support.OpenPortsForIP(s.Ctx(), s, ent, prefilterSince)
 				if len(ports) == 0 {
 					continue
 				}
 				if support.AssetMonitoredWithinTTL(s, ent, src, protoSince) {
+					continue
+				}
+				scoped, complete := seedScopedIP(s, ent)
+				if !complete && !s.Done() {
+					undecided++
+				}
+				if !scoped {
 					continue
 				}
 			}
@@ -155,7 +166,12 @@ func SweepMissedIPs(s et.Session, d et.Dispatcher) {
 		}
 		return true
 	}
-	if !requeue(misses, true) || !requeue(walk, false) {
+	finished := requeue(misses, true) && requeue(walk, false)
+	if undecided > 0 {
+		log.Warn("some IPs were left out: their names could not be read in time",
+			"ips", undecided, "limit", seedScopedTimeout.String())
+	}
+	if !finished {
 		return
 	}
 
@@ -181,19 +197,22 @@ func SweepMissedIPs(s et.Session, d et.Dispatcher) {
 // only exist when -rigid is off, and every candidate must already carry a
 // fresh open_port tag, so this never selects a host that was not already
 // scanned in this session.
-func seedScopedIP(s et.Session, ent *dbt.Entity) bool {
-	ctx, cancel := context.WithTimeout(s.Ctx(), 5*time.Second)
+//
+// complete is false when no such name was found but the time ran out before
+// every name was read, so the answer is not known.
+func seedScopedIP(s et.Session, ent *dbt.Entity) (scoped, complete bool) {
+	ctx, cancel := context.WithTimeout(s.Ctx(), seedScopedTimeout)
 	defer cancel()
 
 	for _, fqdn := range support.ResolvingFQDNs(ctx, s, ent) {
 		if s.Config().IsDomainInScope(fqdn.Name) {
-			return true
+			return true, true
 		}
 		if _, conf := s.Scope().IsAssetInScope(fqdn, 0); conf > 0 {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, ctx.Err() == nil
 }
 
 // sweepSeedDomains returns the configured domains plus the domains in the

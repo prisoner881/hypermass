@@ -34,7 +34,13 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## After 1.2.4 (not released)
 
-Docs only so far; the code is that of 1.2.4.
+**PR #55 (12-29) — the session-end sweep asks from the scope's names.**
+The sweep's query read every name on each shared-hosting address, passed its
+90 s limit on 2 of 61 runs, and the fallback then checked IPs one at a time
+for 33 and 81 minutes. It now starts from the names in scope: one query of 1
+to 2 s for the whole run. The old query remains as the fallback. The
+one-at-a-time walk does its cheap checks first, and logs how many IPs it
+left out because their names could not be read in time.
 
 **PR #54 (12-29) — handoff: results of the 1.2.4 runs.** 41 enumerations
 on the finished code ended cleanly. The session-end sweep's 90 s limit was
