@@ -54,14 +54,14 @@ func startTLSServer(t *testing.T, cert tls.Certificate) string {
 	if err != nil {
 		t.Fatalf("failed to start TLS listener: %v", err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		// tls.Listener.Accept() returns lazily - the server side of the
 		// handshake isn't actually driven until Handshake() is called
 		// explicitly, or a Read/Write happens.
@@ -102,14 +102,14 @@ func TestDialAndGetCertChain_PlainTCPRefusesGracefully(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to start plain listener: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		time.Sleep(300 * time.Millisecond)
 	}()
 
@@ -125,7 +125,7 @@ func TestDialAndGetCertChain_ConnectionRefused(t *testing.T) {
 		t.Fatalf("failed to allocate a port: %v", err)
 	}
 	addr := ln.Addr().String()
-	ln.Close()
+	_ = ln.Close()
 
 	_, err = dialAndGetCertChain(context.Background(), amassnet.NewDialContext(2*time.Second), addr, "", 2*time.Second)
 	if err == nil {
@@ -200,14 +200,14 @@ func TestDialAndGetCertChain_SendsCorrectSNI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to start TLS listener: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		if tconn, ok := conn.(*tls.Conn); ok {
 			_ = tconn.Handshake()
 		}
@@ -253,14 +253,14 @@ func TestDialAndGetCertChain_EmptyServerNameOmitsSNI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to start TLS listener: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		if tconn, ok := conn.(*tls.Conn); ok {
 			_ = tconn.Handshake()
 		}

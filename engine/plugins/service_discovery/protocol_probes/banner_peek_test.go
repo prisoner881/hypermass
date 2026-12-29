@@ -17,14 +17,14 @@ func startBannerServer(t *testing.T, banner string) string {
 	if err != nil {
 		t.Fatalf("failed to start test listener: %v", err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		_, _ = conn.Write([]byte(banner))
 		time.Sleep(200 * time.Millisecond) // keep open briefly
 	}()
@@ -41,14 +41,14 @@ func startSilentServer(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("failed to start test listener: %v", err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		time.Sleep(500 * time.Millisecond) // hold open, say nothing
 	}()
 
@@ -97,7 +97,7 @@ func TestPeekBanner_ConnectionRefused(t *testing.T) {
 		t.Fatalf("failed to allocate a port: %v", err)
 	}
 	addr := ln.Addr().String()
-	ln.Close() // release it immediately - nothing is listening now
+	_ = ln.Close() // release it immediately - nothing is listening now
 
 	result := PeekBanner(context.Background(), amassnet.NewDialContext(2*time.Second), addr, 2*time.Second)
 

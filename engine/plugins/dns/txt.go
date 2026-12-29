@@ -96,10 +96,11 @@ func (d *dnsTXT) query(e *et.Event, name *dbt.Entity) []dns.RR {
 
 	rr, err := support.PerformQuery(e.Session.Ctx(), fqdn.Name, dns.TypeTXT)
 	d.plugin.recordForward(e, d.name, fqdn.Name, err)
-	if err == nil {
+	switch err {
+	case nil:
 		txtRecords = append(txtRecords, rr...)
 		support.MarkAssetMonitored(e.Session, name, d.source)
-	} else if err == support.ErrFailedMaxDNSAttempts {
+	case support.ErrFailedMaxDNSAttempts:
 		e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 	}

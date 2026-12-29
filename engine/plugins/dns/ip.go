@@ -164,12 +164,13 @@ func (d *dnsIP) query(e *et.Event, name *dbt.Entity) []*relIP {
 	for _, qtype := range d.queries {
 		rr, err := support.PerformQuery(e.Session.Ctx(), fqdn.Name, qtype)
 		d.plugin.recordForward(e, d.name, fqdn.Name, err)
-		if err == nil {
+		switch err {
+		case nil:
 			if records := d.store(e, name, rr); len(records) > 0 {
 				ips = append(ips, records...)
 				support.MarkAssetMonitored(e.Session, name, d.source)
 			}
-		} else if err == support.ErrFailedMaxDNSAttempts {
+		case support.ErrFailedMaxDNSAttempts:
 			e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}

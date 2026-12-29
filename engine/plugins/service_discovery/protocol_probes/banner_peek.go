@@ -73,7 +73,7 @@ func PeekBanner(ctx context.Context, dial amassnet.DialContext, addr string, tim
 	if err != nil {
 		return PeekResult{Err: err}
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	if err := conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
 		return PeekResult{Err: err}

@@ -249,15 +249,11 @@ The full procedure is briefing §13; the short form:
 
 **CI.** Only `lint` runs here (`go.yml` covers `main` and `develop`, which
 Hypermass does not use), so **no workflow runs the tests**: run them
-yourself. A red `lint` run has two known causes, neither about your change:
-- the macOS job gets no runner ("not acquired by Runner of type hosted")
-  and is cancelled. That was the only failure on most red runs of
-  2026-12-29, on `hypermass-1.2` and on pull requests alike;
-- the first push of a new branch, or of a tag, checks the whole repository
-  and reports the older findings in 7.1. Pull request runs report only new
-  ones.
-
-Look at the Ubuntu and Windows jobs of the pull request run.
+yourself. `lint` runs once per pull request, on Linux and Windows, over
+the whole repository, with a fixed linter version (`lint.yml`). Since PR
+#57 there are no old findings, so **a red run means something to fix**.
+Raise the linter version in a pull request of its own: a new version can
+bring new rules. It can also be started by hand ("Run workflow").
 
 **Commands for the operator** start with the `cd` they need, use full
 commit hashes, and come with what the output should show.
@@ -402,12 +398,8 @@ the fields look like `"failed_chunks":0`.
    All are indirect. The test used to sort them: can data from a scanned
    site, or a source's answer, reach the vulnerable code? Run govulncheck
    again first; new advisories may have appeared.
-9. **Lint findings**, for a later version: the `lint` workflow reports 31
-   when it checks the whole repository, 25 unchecked errors and 6 style
-   suggestions. Most are in tests, 15 of them in
-   `internal/net/active_egress_test.go`. The others are in
-   `engine/plugins/dns/` (`cname.go`, `ip.go`, `txt.go`), `pagelinks.go`
-   and `certharvest.go`. When they are reported, see "CI" in section 5.
+9. *Done in PR #57:* the lint findings. There were 43, not the 31
+   reported: the linter hid repeats of the same message.
 
 **Known limits of 1.2.4** (accepted for now, no work agreed):
 - **CertSpotter's quota.** The key allows about 10 requests an hour and is
@@ -447,9 +439,8 @@ end-work; RDAP re-querying answers that store nothing. Ask before fixing.
   owner; would fix Mailchimp's networks being read as foreign): **on
   hold** by the operator; raise it with Phase 3.
 - **The next release** (`hypermass-v1.2.5` or `v1.3.0`): nothing is
-  scheduled. The module updates and lint findings in 7.1 were deferred to
-  it. Follow "Releasing" in section 5; include this handoff update in its
-  changelog.
+  scheduled. The module updates in 7.1 were deferred to it. Follow
+  "Releasing" in section 5; include this handoff update in its changelog.
 
 ### 7.4 Work outside `hypermass-1.2`
 
