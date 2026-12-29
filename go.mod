@@ -29,7 +29,7 @@ require (
 	github.com/owasp-amass/open-asset-model v0.15.1-0.20260306015734-5261c591eef2
 	github.com/owasp-amass/resolve v0.10.0
 	github.com/pioz/countries v0.2.2
-	github.com/projectdiscovery/wappalyzergo v0.3.11
+	github.com/projectdiscovery/wappalyzergo v0.3.16
 	github.com/runZeroInc/recog-go v0.1.1-0.20230801014443-aa6fe9074750
 	github.com/samber/slog-common v0.22.0
 	github.com/samber/slog-syslog/v2 v2.5.4
