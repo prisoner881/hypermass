@@ -49,10 +49,10 @@ connection's limit. Production poolers set up that way should change to
 `connect_query`.
 
 **PR #57 (12-29) — the lint check is meaningful again.** 26 of its last 31
-runs had failed, on old findings or for want of a macOS machine. The findings
-are fixed (no change in behaviour). The check now runs once per pull request,
-on Linux and Windows, over all code with a fixed linter version, and no
-longer hides repeated findings.
+runs had failed, on old findings or for want of a macOS machine. All 43
+findings are fixed (no change in behaviour). The check now runs once per
+pull request, on Linux and Windows, over all code with a fixed linter
+version, and no longer hides repeated findings.
 
 **PR #54 (12-29) — handoff: results of the 1.2.4 runs.** 41 enumerations
 on the finished code ended cleanly. The session-end sweep's 90 s limit was

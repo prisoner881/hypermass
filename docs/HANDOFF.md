@@ -398,8 +398,8 @@ the fields look like `"failed_chunks":0`.
    All are indirect. The test used to sort them: can data from a scanned
    site, or a source's answer, reach the vulnerable code? Run govulncheck
    again first; new advisories may have appeared.
-9. *Done in PR #57:* the lint findings. There were more than the 31
-   reported: the linter listed only three of each kind.
+9. *Done in PR #57:* the lint findings. There were 43, not the 31
+   reported: the linter hid repeats of the same message.
 
 **Known limits of 1.2.4** (accepted for now, no work agreed):
 - **CertSpotter's quota.** The key allows about 10 requests an hour and is
@@ -439,8 +439,8 @@ end-work; RDAP re-querying answers that store nothing. Ask before fixing.
   owner; would fix Mailchimp's networks being read as foreign): **on
   hold** by the operator; raise it with Phase 3.
 - **The next release** (`hypermass-v1.2.5` or `v1.3.0`): nothing is
-  scheduled. The module updates in 7.1 were deferred to it. Follow "Releasing" in section 5; include this handoff update in its
-  changelog.
+  scheduled. The module updates in 7.1 were deferred to it. Follow
+  "Releasing" in section 5; include this handoff update in its changelog.
 
 ### 7.4 Work outside `hypermass-1.2`
 

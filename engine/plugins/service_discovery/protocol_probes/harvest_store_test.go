@@ -122,13 +122,13 @@ func TestHarvestCertificate_FailedHandshakeCreatesNoService(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to start plain listener: %v", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		time.Sleep(300 * time.Millisecond)
 	}()
 	port := listenerPort(t, ln.Addr().String())
