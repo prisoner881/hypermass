@@ -59,7 +59,7 @@ func (f *fakeSOCKS5) serve() {
 }
 
 func (f *fakeSOCKS5) handle(c net.Conn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	b := make([]byte, 262)
 	if _, err := io.ReadFull(c, b[:2]); err != nil {
 		return
@@ -68,7 +68,7 @@ func (f *fakeSOCKS5) handle(c net.Conn) {
 	if _, err := io.ReadFull(c, b[:n]); err != nil {
 		return
 	}
-	c.Write([]byte{5, 0}) // no auth
+	_, _ = c.Write([]byte{5, 0}) // no auth
 
 	if _, err := io.ReadFull(c, b[:4]); err != nil {
 		return
@@ -76,15 +76,15 @@ func (f *fakeSOCKS5) handle(c net.Conn) {
 	var host string
 	switch b[3] {
 	case 1:
-		io.ReadFull(c, b[:4])
+		_, _ = io.ReadFull(c, b[:4])
 		host = net.IP(b[:4]).String()
 	case 3:
-		io.ReadFull(c, b[:1])
+		_, _ = io.ReadFull(c, b[:1])
 		l := int(b[0])
-		io.ReadFull(c, b[:l])
+		_, _ = io.ReadFull(c, b[:l])
 		host = string(b[:l])
 	}
-	io.ReadFull(c, b[:2])
+	_, _ = io.ReadFull(c, b[:2])
 	port := binary.BigEndian.Uint16(b[:2])
 	dst := net.JoinHostPort(host, itoa(port))
 
@@ -93,18 +93,18 @@ func (f *fakeSOCKS5) handle(c net.Conn) {
 	f.mu.Unlock()
 
 	if f.refuse != 0 {
-		c.Write([]byte{5, f.refuse, 0, 1, 0, 0, 0, 0, 0, 0})
+		_, _ = c.Write([]byte{5, f.refuse, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	up, err := net.DialTimeout("tcp", dst, 2*time.Second)
 	if err != nil {
-		c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0}) // connection refused
+		_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0}) // connection refused
 		return
 	}
-	defer up.Close()
-	c.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
-	go io.Copy(up, c)
-	io.Copy(c, up)
+	defer func() { _ = up.Close() }()
+	_, _ = c.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
+	go func() { _, _ = io.Copy(up, c) }()
+	_, _ = io.Copy(c, up)
 }
 
 func itoa(u uint16) string {
@@ -138,7 +138,7 @@ func TestActiveHTTPClientTunnelsToTargetNotProxy(t *testing.T) {
 		t.Fatalf("GET through proxy failed: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if string(body) != "ok" {
 		t.Errorf("body = %q, want ok", string(body))
 	}
@@ -158,12 +158,12 @@ func TestActiveDialContextUsesProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 	go func() {
 		c, err := backend.Accept()
 		if err == nil {
-			c.Write([]byte("hello"))
-			c.Close()
+			_, _ = c.Write([]byte("hello"))
+			_ = c.Close()
 		}
 	}()
 
@@ -174,8 +174,8 @@ func TestActiveDialContextUsesProxy(t *testing.T) {
 		t.Fatalf("dial through proxy: %v", err)
 	}
 	buf := make([]byte, 5)
-	io.ReadFull(conn, buf)
-	conn.Close()
+	_, _ = io.ReadFull(conn, buf)
+	_ = conn.Close()
 	if string(buf) != "hello" {
 		t.Errorf("read %q, want hello", string(buf))
 	}
@@ -334,7 +334,7 @@ func TestConnectStatusClassification(t *testing.T) {
 			if err != nil {
 				return
 			}
-			defer c.Close()
+			defer func() { _ = c.Close() }()
 			buf := make([]byte, 1024)
 			_, _ = c.Read(buf)
 			_, _ = io.WriteString(c, "HTTP/1.1 "+itoaInt(code)+" X\r\nContent-Length: 0\r\n\r\n")

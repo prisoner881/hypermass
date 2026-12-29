@@ -73,8 +73,10 @@ func TestSkipRoleOrganization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !SkipRoleOrganization(sess, role, "test") || !SkipRoleOrganization(sess, role, "test") {
-		t.Error("domain adminstrator: want skipped on every check")
+	for range 2 { // every check, not only the first
+		if !SkipRoleOrganization(sess, role, "test") {
+			t.Error("domain adminstrator: want skipped on every check")
+		}
 	}
 	if SkipRoleOrganization(sess, real, "test") {
 		t.Error("Salesforce, Inc.: want not skipped")

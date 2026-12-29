@@ -207,7 +207,7 @@ func (pl *pageLinks) originURL(e *et.Event, since time.Time) (*url.URL, *dbt.Ent
 	}
 
 	raw := scheme + "://" + host
-	if !(scheme == "http" && port == 80) && !(scheme == "https" && port == 443) {
+	if (scheme != "http" || port != 80) && (scheme != "https" || port != 443) {
 		raw += ":" + strconv.Itoa(port)
 	}
 

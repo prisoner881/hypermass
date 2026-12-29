@@ -85,46 +85,46 @@ func (p *tinySOCKS5) serve() {
 }
 
 func (p *tinySOCKS5) handle(c net.Conn) {
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	b := make([]byte, 262)
 	if _, err := io.ReadFull(c, b[:2]); err != nil {
 		return
 	}
-	io.ReadFull(c, b[:int(b[1])])
-	c.Write([]byte{5, 0})
+	_, _ = io.ReadFull(c, b[:int(b[1])])
+	_, _ = c.Write([]byte{5, 0})
 	if _, err := io.ReadFull(c, b[:4]); err != nil {
 		return
 	}
 	var host string
 	switch b[3] {
 	case 1:
-		io.ReadFull(c, b[:4])
+		_, _ = io.ReadFull(c, b[:4])
 		host = net.IP(b[:4]).String()
 	case 3:
-		io.ReadFull(c, b[:1])
+		_, _ = io.ReadFull(c, b[:1])
 		n := int(b[0])
-		io.ReadFull(c, b[:n])
+		_, _ = io.ReadFull(c, b[:n])
 		host = string(b[:n])
 	}
-	io.ReadFull(c, b[:2])
+	_, _ = io.ReadFull(c, b[:2])
 	dst := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(b[:2]))))
 	p.mu.Lock()
 	p.dests = append(p.dests, dst)
 	p.mu.Unlock()
 
 	if p.refuse != 0 {
-		c.Write([]byte{5, p.refuse, 0, 1, 0, 0, 0, 0, 0, 0})
+		_, _ = c.Write([]byte{5, p.refuse, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	up, err := net.DialTimeout("tcp", dst, 2*time.Second)
 	if err != nil {
-		c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
+		_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
-	defer up.Close()
-	c.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
-	go io.Copy(up, c)
-	io.Copy(c, up)
+	defer func() { _ = up.Close() }()
+	_, _ = c.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
+	go func() { _, _ = io.Copy(up, c) }()
+	_, _ = io.Copy(c, up)
 }
 
 func deadAddr(t *testing.T) string {
@@ -139,11 +139,11 @@ func deadAddr(t *testing.T) string {
 // proxy: the proxy records the destination, and no direct connection is made.
 func TestActiveDialerRoutesThroughProxy(t *testing.T) {
 	backend, _ := net.Listen("tcp", "127.0.0.1:0")
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 	go func() {
 		if c, err := backend.Accept(); err == nil {
-			c.Write([]byte("x"))
-			c.Close()
+			_, _ = c.Write([]byte("x"))
+			_ = c.Close()
 		}
 	}()
 
@@ -162,7 +162,7 @@ func TestActiveDialerRoutesThroughProxy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	if seen := proxy.seen(); len(seen) != 1 || seen[0] != backend.Addr().String() {
 		t.Errorf("proxy saw %v, want the target reached through it", seen)
@@ -199,7 +199,7 @@ func TestDeadProxyNeverGoesDirect(t *testing.T) {
 		t.Fatalf("ActiveHTTPClient: %v", err)
 	}
 	if resp, herr := client.Get("http://" + addr + "/"); herr == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Error("expected the HTTP request to fail against a dead proxy")
 	}
 
@@ -355,7 +355,7 @@ func TestProxyWinsEvenWhenStrictIsOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.Close()
+	_ = conn.Close()
 	time.Sleep(50 * time.Millisecond)
 
 	if len(proxy.seen()) != 1 {

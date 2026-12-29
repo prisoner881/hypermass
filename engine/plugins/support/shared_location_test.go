@@ -111,8 +111,10 @@ func TestIsSharedLocation(t *testing.T) {
 	if shared, n := IsSharedLocation(sess, proxy); !shared || n != MaxRecordsPerLocation+1 {
 		t.Fatalf("over the cap: got shared=%v n=%d, want true %d", shared, n, MaxRecordsPerLocation+1)
 	}
-	if !SkipSharedLocation(sess, proxy, "test") || !SkipSharedLocation(sess, proxy, "test") {
-		t.Fatal("over the cap: want skipped on every check")
+	for range 2 { // every check, not only the first
+		if !SkipSharedLocation(sess, proxy, "test") {
+			t.Fatal("over the cap: want skipped on every check")
+		}
 	}
 
 	linkContactRecords(t, db, office, "office", 3)

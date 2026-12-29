@@ -152,7 +152,7 @@ func dialAndGetCertChain(ctx context.Context, dial amassnet.DialContext, addr, s
 	if err != nil {
 		return nil, err
 	}
-	defer rawConn.Close()
+	defer func() { _ = rawConn.Close() }()
 
 	if err := rawConn.SetDeadline(time.Now().Add(timeout)); err != nil {
 		return nil, err
