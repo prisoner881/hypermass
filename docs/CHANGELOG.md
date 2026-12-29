@@ -21,7 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#50 |
+| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#51 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
@@ -34,10 +34,16 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
 
-Merged into `hypermass-1.2` by PRs #45, #46, #47, #49 and #50, with the docs
-in #48, merged last.
+Merged into `hypermass-1.2` by PRs #45, #46, #47, #49, #50 and #51, with the
+docs in #48, merged last.
 The annotated tag `hypermass-v1.2.4` belongs on the merge commit of #48, not
 on an earlier one, which would leave out part of the release.
+
+**PR #51 (12-29) — Update `nyaruka/phonenumbers` to v1.8.1.**
+- Fixes GO-2026-7098, which Hypermass reaches when it stores phone numbers
+  from WHOIS and RDAP contacts, and GO-2026-7099, which it does not reach.
+- Its phone number metadata is newer, so some numbers may be judged valid
+  or invalid differently than before.
 
 **PR #50 (12-29) — Build with Go 1.26.12.**
 - The `Dockerfile` and the CI workflows use Go 1.26.12, the latest 1.26

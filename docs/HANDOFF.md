@@ -195,6 +195,7 @@ The full procedure is briefing §13; the short form:
 | #34 | 11-24 | `utility/dashboard.py` with a per-phase end-work row |
 | #35 | 11-24 | Operator scripts and config in `utility/`, credentials removed |
 | #36 | 11-24 | Briefing rewritten (equal weight per area, change-impact guide); changelog created |
+| #51 | 12-29 | Hypermass 1.2.4: `nyaruka/phonenumbers` v1.8.1, which fixes GO-2026-7098 |
 | #50 | 12-29 | Hypermass 1.2.4: the image and CI build with Go 1.26.12, for the standard library's security fixes |
 | #49 | 12-29 | Hypermass 1.2.4: `golang.org/x/net` v0.65.0, which fixes GO-2026-7051 |
 | #47 | 12-29 | Hypermass 1.2.4: CertSpotter holds refused domains and retries them after `Retry-After`, waiting at most 15 minutes per session. In a trial enumeration one held domain was completed and the rest were given up at the limit, because other runs shared the key's quota |
@@ -254,7 +255,7 @@ sudo grep -hF 'miss-list query' $L | cut -c1-400 | tail -3
    of 2026. Not urgent. Preferred approach: take the list from
    publicsuffix.org, at build time or refreshed at run time with the
    compiled-in copy as fallback, not a copy maintained by hand.
-8. **Module updates for known advisories**: govulncheck v1.11.0 (database
+8. **Module updates for known advisories**, for the next version: govulncheck v1.11.0 (database
    of 2026-12-16) also lists these as called. From reading the code,
    scanned sites and data sources cannot reach any of them, so they are
    not urgent:

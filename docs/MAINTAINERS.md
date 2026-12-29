@@ -2210,7 +2210,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
 - **Hypermass 1.2.4** is `hypermass-1.2` after PR #48 (2026-12-29): domain
   RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2),
-  CertSpotter retries (4.8), Go 1.26.12 (11.5) and `x/net` v0.65.0. Tag: `hypermass-v1.2.4`.
+  CertSpotter retries (4.8), Go 1.26.12 (11.5), `x/net` v0.65.0 and
+  `phonenumbers` v1.8.1. Tag: `hypermass-v1.2.4`.
 
 ---
 
