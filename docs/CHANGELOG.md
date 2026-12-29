@@ -21,7 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
-| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45 |
+| 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#48 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
 | 1.2.1 | `hypermass-v1.2.1` on `hypermass-1.2` (tagged 2026-12-28) | 2026-12-03 → 12-28 | #40–#42 |
@@ -34,8 +34,33 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## Hypermass 1.2.4 (`hypermass-v1.2.4`, 2026-12-29)
 
-Built on branch `hypermass-1.2.4` and merged into `hypermass-1.2` by PR
-#45. The annotated tag `hypermass-v1.2.4` belongs on that merge commit.
+Merged into `hypermass-1.2` by PRs #45, #46 and #47, with the docs in #48.
+The annotated tag `hypermass-v1.2.4` belongs on the merge commit of #48, not
+on an earlier one, which would leave out part of the release.
+
+**PR #47 (12-29) — CertSpotter: retry refused domains in the same run.**
+- Domains that come up while CertSpotter's `Retry-After` time runs are held
+  and asked about again afterwards. A partly fetched list continues where
+  it stopped. No pipeline slot or other source waits.
+- A session waits at most 15 minutes in total. If `Retry-After` is longer
+  than what is left, the domains are given up at once and stay unmarked for
+  the next run. Without an API key nothing is held.
+- Held domains count as unfinished work items, so the run does not end
+  while they wait.
+- *Why:* a refusal made the plugin skip every domain until the time was
+  over, and a domain gets one turn per run: 3 of 12 scope domains were lost
+  in one run. The quota itself is unchanged, so runs that share a key can
+  still use it up (MAINTAINERS 4.8).
+
+**PR #46 (12-29) — WHOIS and BGP.Tools through `HTTPS_PROXY`.**
+- With `HTTPS_PROXY` set, both port-43 sources go through it with HTTP
+  CONNECT, the WHOIS referrals to the registry and the registrar included.
+  Without it they connect directly, as before. `NO_PROXY` is honoured.
+- **Upgrade note:** there is no fallback to a direct connection. A proxy
+  that only allows CONNECT to port 443 makes both sources fail; allow port
+  43, or list the servers in `NO_PROXY`.
+- *Why:* they ignored the proxy variables that every HTTP source follows,
+  so a caching proxy never saw them (briefing §6.5, §6.7).
 
 **PR #45 (12-29) — Domain RDAP/WHOIS: skip cloud hosts.**
 - Only names exactly one label below their ICANN suffix are looked up. The

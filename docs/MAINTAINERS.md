@@ -2206,8 +2206,9 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   SiteDossier, DNSHistory and DNSRepo (4.14–4.16). Tag: `hypermass-v1.2.2`.
 - **Hypermass 1.2.3** is `hypermass-1.2` after PR #44 (2026-12-29): crt.sh
   (4.17) and CertSpotter (4.8). Tag: `hypermass-v1.2.3`.
-- **Hypermass 1.2.4** is `hypermass-1.2` after PR #45 (2026-12-29): domain
-  RDAP/WHOIS (4.11). Tag: `hypermass-v1.2.4`.
+- **Hypermass 1.2.4** is `hypermass-1.2` after PR #48 (2026-12-29): domain
+  RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2) and
+  CertSpotter retries (4.8). Tag: `hypermass-v1.2.4`.
 
 ---
 
