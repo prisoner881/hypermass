@@ -712,6 +712,10 @@ registrant; contact names became organizations.
   mailboxes. Care-of addresses and role or placeholder names never become
   Locations or Organizations (section 7.7).
 
+- **Proxy:** port-43 queries, referrals to the registry and the registrar
+  included, go through `HTTPS_PROXY` when it is set (`internal/net/
+  env_proxy.go`), like RDAP. No fallback to a direct connection.
+
 **Why:** many registries no longer answer port 43; privacy proxies and
 placeholders were turning into organizations and addresses that pulled in
 unrelated registrants (section 7.1).
@@ -780,6 +784,10 @@ Port-43 WHOIS to `bgp.tools` for each IP's announced prefix and ASN.
   unrouted for the session, logged once, and its other addresses skip
   BGP.Tools, IP-Netblock's 30 s wait for a prefix, and port scanning
   (section 8.4).
+
+- **Proxy:** goes through `HTTPS_PROXY` when it is set, as `bgp.tools:43`.
+  If the proxy refuses that, every lookup fails; `NO_PROXY=bgp.tools`
+  makes this source connect directly again.
 
 ### 6.8 GLEIF (`api/gleif/`)
 

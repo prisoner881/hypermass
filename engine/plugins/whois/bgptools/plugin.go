@@ -59,7 +59,7 @@ func (bt *bgpTools) Start(r et.Registry) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	rr, err := support.PerformQuery(ctx, "bgp.tools", dns.TypeA)
+	rr, err := support.PerformQuery(ctx, bgpToolsHost, dns.TypeA)
 	if err != nil {
 		return fmt.Errorf("failed to obtain the BGPTools IP address: %v", err)
 	} else if len(rr) == 0 {
@@ -128,9 +128,26 @@ type bgpToolsRecord struct {
 	ASName        string
 }
 
+// bgpToolsHost is the service's host name.
+const bgpToolsHost = "bgp.tools"
+
+// route returns the address to connect to and how: directly to the IP
+// address found at startup, or by name through the proxy when HTTPS_PROXY
+// is set, so that the proxy (and NO_PROXY) see which service it is.
+func (bt *bgpTools) route() (string, amassnet.DialContext) {
+	direct := amassnet.NewDialContext(3 * time.Second)
+	port := strconv.Itoa(bt.port)
+
+	named := net.JoinHostPort(bgpToolsHost, port)
+	if u, err := amassnet.EnvProxy(named); err == nil && u == nil {
+		return net.JoinHostPort(bt.addr, port), direct
+	}
+	// an invalid HTTPS_PROXY is reported by the dial
+	return named, amassnet.NewEnvProxyDialContext(direct, 10*time.Second)
+}
+
 func (bt *bgpTools) whois(ctx context.Context, ipstr string) (*bgpToolsRecord, error) {
-	dial := amassnet.NewDialContext(3 * time.Second)
-	addr := net.JoinHostPort(bt.addr, strconv.Itoa(bt.port))
+	addr, dial := bt.route()
 
 	_ = bt.rlimit.Wait(ctx)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)

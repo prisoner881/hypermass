@@ -109,7 +109,7 @@ go to that session's [log stream](#8-the-log-stream) instead. Collect both.
 | `SYSLOG_HOST`, `SYSLOG_PORT`, `SYSLOG_TRANSPORT` | Sending the engine log to syslog |
 | `POSTAL_SERVER_HOST`, `POSTAL_SERVER_PORT` | The libpostal address-parsing service |
 | `INFLUX_*` (the InfluxDB v3 client's standard variables, e.g. `INFLUX_HOST`, `INFLUX_TOKEN`, `INFLUX_DATABASE`) | Handler timing telemetry and [`GET /handler-stats`](#get-handler-stats) |
-| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Honoured by the engine's normal HTTP clients (OSINT and registry lookups). Ignored by active traffic when the session has an `active_proxy`. In a session with `active_strict: false` and no proxy, the HTTP/HTTPS probes do honour them (raw connections do not), so leave them unset on engines that run such sessions. |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Honoured by the engine's normal HTTP clients (OSINT and registry lookups). WHOIS and BGP.Tools (TCP 43) go through `HTTPS_PROXY` with HTTP CONNECT when it is set, unless `NO_PROXY` lists the server (`bgp.tools`), so the proxy must allow CONNECT to port 43. Ignored by active traffic when the session has an `active_proxy`. In a session with `active_strict: false` and no proxy, the HTTP/HTTPS probes do honour them (raw connections do not), so leave them unset on engines that run such sessions. |
 
 The `AMASS_DB_*` and `AMASS_ENGINE_*` variables are read by the `enum` CLI
 only. The engine takes its database from each session's configuration.
