@@ -2535,6 +2535,10 @@ some APNIC records.
   (`savepoint: conn closed`, `commit: conn closed`).
 
 **asset-db must stay as it is** (no fork, no patch, no upstream PR). So:
+- **Retry** (`writeWithRetry` in `sessions/write_guard.go`, PR #61): a write
+  that failed with SQLSTATE 40P01 or 40001, or because the connection closed,
+  is sent again, at most `writeAttempts` (4) times in all. Safe because
+  writes are idempotent upserts. All other errors are returned at once.
 - **Write guard** (`sessions/write_guard.go`): the session wraps its
   repository; every create and delete runs under a context the caller
   cannot cancel, bounded at 5 minutes (asset-db's own batch limit). The
