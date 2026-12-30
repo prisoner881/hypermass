@@ -34,6 +34,12 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## After 1.2.4 (not released)
 
+**PR #59 (12-30) — BGP.Tools questions end with a line break.** The query
+ended in `end` without one. The service then waited five seconds for more
+before it answered: 5.3 s per lookup instead of 0.3 s, measured with the same
+addresses. Many enumerations behind one proxy had thousands of lookups in
+line, and nearly all of them passed the engine's 10-second limit.
+
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
 90 s limit on 2 of 61 runs, and the fallback then checked IPs one at a time

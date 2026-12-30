@@ -1394,6 +1394,10 @@ existing budget.
 WHOIS client ignores the environment on its own, so keep using
 `whoisClient` in `whois/fqdn_lookup.go`, not `whoisclient.Whois`.
 
+**The question's last line break (PR #59).** A bulk query is `begin`, the
+address and `end`, each on its own line. Without the line break after `end`
+the service answers only after five seconds of silence.
+
 ## 7.3 BGP.Tools mutex serialisation ("Stage 1")
 
 The same mutex was held across the network call, serialising every novel
