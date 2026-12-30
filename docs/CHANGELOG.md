@@ -34,6 +34,12 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## After 1.2.4 (not released)
 
+**PR #62 (12-30) — a busy engine no longer loses the start.** `enum` gave
+the engine 10 s to open a session and 4 s to accept each starting domain. A
+session that took longer ended with exit code 1; a domain that took longer
+was skipped. With `-silent` neither printed anything. The limits are now
+90 s and three attempts of 30 s, and these errors go to stderr always.
+
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
 90 s limit on 2 of 61 runs, and the fallback then checked IPs one at a time
