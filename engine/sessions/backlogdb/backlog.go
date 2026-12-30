@@ -327,17 +327,34 @@ func (b *BacklogDB) Counts(ctx context.Context, atype oam.AssetType) (queued, le
 	b.Lock()
 	defer b.Unlock()
 
-	row := b.db.QueryRowContext(ctx, `
-		SELECT
-		  COALESCE(SUM(CASE WHEN state = ? THEN 1 ELSE 0 END), 0),
-		  COALESCE(SUM(CASE WHEN state = ? THEN 1 ELSE 0 END), 0),
-		  COALESCE(SUM(CASE WHEN state = ? THEN 1 ELSE 0 END), 0)
+	rows, err := b.db.QueryContext(ctx, `
+		SELECT state, COUNT(*)
 		FROM backlog_items
-		WHERE etype = ?`,
-		StateQueued, StateLeased, StateDone, string(atype),
+		WHERE etype = ?
+		GROUP BY state`,
+		string(atype),
 	)
-	err = row.Scan(&queued, &leased, &done)
-	return
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var state int
+		var n int64
+		if err = rows.Scan(&state, &n); err != nil {
+			return 0, 0, 0, err
+		}
+		switch state {
+		case int(StateQueued):
+			queued = n
+		case int(StateLeased):
+			leased = n
+		case int(StateDone):
+			done = n
+		}
+	}
+	return queued, leased, done, rows.Err()
 }
 
 // ListDone returns entity_id values for rows of the given type in StateDone.

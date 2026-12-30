@@ -34,6 +34,16 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## After 1.2.4 (not released)
 
+**PR #58 (12-30) — owned-netblock fills share one backlog count.** An
+organization with many netblocks has one waiting fill for each. All of them
+counted the whole backlog every two seconds, and every count holds the lock
+that claiming and finishing work need. In five of 43 enumerations running at
+once this took 95 % of the engine's time (CPU profile): they finished 35 to
+80 items per minute where others of their size did about 300. The fills of a
+session now share one count per two seconds. They are also let through in
+batches that add up to the limit, instead of all together. Counting itself
+takes about 40 % less time, which `/backlog` and `/stats` benefit from too.
+
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
 90 s limit on 2 of 61 runs, and the fallback then checked IPs one at a time

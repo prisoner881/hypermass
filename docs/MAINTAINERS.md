@@ -2612,6 +2612,15 @@ checked every 64 addresses, and logs `owned-netblock fill paused` once per
 fill; its finish line carries `paused=N`. The dashboard's `waiting` column
 is the backlog's `queued` count, the same number the pacing reads.
 
+**One gate per session (PR #58).** All fills of a session wait at the same
+`fillGate`: it counts the backlog at most once per `fillPauseInterval` (2 s)
+and adds every batch it lets through to that count. Before, each fill counted
+for itself. With over 100 fills waiting, `Counts` (which holds the backlog's
+lock) ran without pause, `ClaimNext` and `Ack` hardly got their turn, and the
+engine used one core for nothing else. To recognize it: `go tool pprof` on
+`http://127.0.0.1:6060/debug/pprof/profile` (inside the engine's container)
+shows `waitForFillRoom` on top.
+
 On a repeat target the backlog is often full at the start for other
 reasons: **Known-FQDN** dispatches every name ever stored under each seed
 domain (no age limit), and their resolutions flood IPAddress. Fills then
