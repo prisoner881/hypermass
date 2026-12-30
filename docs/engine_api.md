@@ -64,7 +64,7 @@ Engine flags:
 | Flag | Meaning |
 |---|---|
 | `-log-dir <path>` | Directory for the engine log file |
-| `-silent` | No console output |
+| `-silent` | No console output, except errors at the start (stderr) |
 | `-nocolor` | No colour in console output |
 
 ### Start-up requirements

@@ -1743,6 +1743,11 @@ Test with `pgbench -M prepared -c 50`.
 
 ## 9.7 `enum -silent` discards error messages
 
+**Since PR #62** errors that end the enumeration at its start, and starting
+assets the engine did not accept, are printed to stderr with `-silent` too
+(`reportError` in `internal/enum/seeds.go`). The rest of this section still
+applies to all other messages.
+
 `-silent` points both `color.Output` and `color.Error` at `io.Discard`
 (`internal/enum/cli.go`). Every `oam_enum` failure therefore exits 1 with
 nothing printed: config load errors, engine session failures, a bad
