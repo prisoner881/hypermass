@@ -2172,7 +2172,7 @@ after 40 (6.5).
 | `maxRDAPRangePrefixes` (per-IP RDAP range split, 1.1) | 8 | `api/rdap/ipaddr.go` |
 | `maxRegisteredNetblocks` (netblocks per record walked, 1.1) | 64 | `horizontals/plugin.go` |
 | `maxAdmittedNetblocks` (owned record's netblocks admitted, 1.1) | 256 | `api/rdap/ipnet.go` |
-| `storeItemTimeout` (per stored name, 1.1) | 15 s | `support/database.go` |
+| `StoreItemTimeout` (per stored name or DNS record) | 2 min (15 s before PR #63) | `support/database.go` |
 | `detachedWriteTimeout` (write guard, 1.1) | 5 min | `sessions/write_guard.go` |
 | `BrokenReverseZoneFailures` (per /24, 1.1) | 5 | `support/reverse_dns.go` |
 | `BrokenForwardZoneNames` (distinct names per zone, 1.1) | 10 | `support/reverse_dns.go` |
@@ -2559,19 +2559,26 @@ some APNIC records.
   `StoreFQDNsWithSource` / `StoreEmailsWithSource` gave a whole batch one
   30 s deadline, so the first 30 s of a large answer were stored and
   everything after failed (IP-THC returns up to 50,000 names: ~47,600 of
-  Mailchimp's were dropped). Each name now gets 15 s; failures are logged
+  Mailchimp's were dropped). Each name now gets 2 minutes (15 s until
+  PR #63: dozens of enumerations on one database queue longer); failures are logged
   once per batch (`failed to store names … failed=N stored=M error=…`).
   `StoreFQDNsWithSourceCount` reports the failures; IP-THC uses it to
   leave a lookup unmarked when names failed. The ~24 other callers still
   mark regardless.
+- **Per-record deadlines in the DNS handlers** (`plugins/dns/store.go`,
+  PR #63): `storeRecord` writes one record's target and relation under its own
+  `StoreItemTimeout`; before, a whole answer shared 3 to 30 s. TXT, CNAME and
+  address lookups are marked only when every record was stored
+  (`storeFailures`). DNS-Subdomains keeps no mark, but looks at a name once per
+  session. Failures: `failed to store DNS records … failed=N stored=M`.
 
 **What remains:** the single writer is the throughput ceiling. During
 large owned fills writes can queue for minutes; a write that waits past
 the guard's 5 minutes still kills its batch (two seen on a 65k-address
 fill before pacing, 13.9). `context deadline exceeded` from DNS during a
-fill is a caller giving up on its write, not lost data in the batch sense,
-but the caller (e.g. DNS-Reverse creating a PTR alias) skips its work for
-that address this run.
+fill was a caller giving up on its write: the write itself completed, but
+the caller dropped the rest of the answer. Since PR #63 a caller waits up to
+2 minutes per record, so this means the database is badly behind.
 
 ## 13.7 BGP.Tools no-route answers and unrouted networks (PR #27)
 

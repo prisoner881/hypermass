@@ -157,9 +157,7 @@ func (d *dnsReverse) query(e *et.Event, ipstr string, ptr *dbt.Entity) []*relRev
 
 func (d *dnsReverse) store(e *et.Event, ptr *dbt.Entity, rr []dns.RR) []*relRev {
 	var rev []*relRev
-
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
-	defer cancel()
+	failed := &storeFailures{}
 
 	// additional validation of the PTR record
 	for _, record := range rr {
@@ -173,30 +171,22 @@ func (d *dnsReverse) store(e *et.Event, ptr *dbt.Entity, rr []dns.RR) []*relRev 
 			continue
 		}
 
-		if t, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name[0]}); err == nil && t != nil {
-			if edge, err := e.Session.DB().CreateEdge(ctx, &dbt.Edge{
-				Relation: &oamdns.BasicDNSRelation{
-					Name: "dns_record",
-					Header: oamdns.RRHeader{
-						RRType: int(record.Header().Rrtype),
-						Class:  int(record.Header().Class),
-						TTL:    int(record.Header().Ttl),
-					},
-				},
-				FromEntity: ptr,
-				ToEntity:   t,
-			}); err == nil && edge != nil {
-				rev = append(rev, &relRev{ipFQDN: ptr, target: t})
-				_, _ = e.Session.DB().CreateEdgeProperty(ctx, edge, &general.SourceProperty{
-					Source:     d.plugin.source.Name,
-					Confidence: d.plugin.source.Confidence,
-				})
-			}
-		} else if err != nil {
-			e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+		t, err := storeRecord(e, ptr, &oamdns.FQDN{Name: name[0]}, &oamdns.BasicDNSRelation{
+			Name: "dns_record",
+			Header: oamdns.RRHeader{
+				RRType: int(record.Header().Rrtype),
+				Class:  int(record.Header().Class),
+				TTL:    int(record.Header().Ttl),
+			},
+		}, d.plugin.source)
+		if err != nil {
+			failed.add(err)
+			continue
 		}
+		rev = append(rev, &relRev{ipFQDN: ptr, target: t})
 	}
 
+	failed.log(e, ptr.Asset.Key(), len(rev), d.plugin.name, d.name)
 	return rev
 }
 
@@ -214,7 +204,7 @@ func (d *dnsReverse) lookupPTRAlias(e *et.Event, name string, since time.Time) *
 }
 
 func (d *dnsReverse) createPTRAlias(e *et.Event, name string, ip *dbt.Entity) *dbt.Entity {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
 	defer cancel()
 
 	ptr, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
@@ -297,7 +287,8 @@ func (d *dnsReverse) attributeOwned(e *et.Event, ip *oamnet.IPAddress, rev []*re
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 15*time.Second)
+	// for all names of the address, usually one
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
 	defer cancel()
 
 	if !support.IPInOwnedNetblock(ctx, e.Session, e.Entity) {

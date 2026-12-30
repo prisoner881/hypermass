@@ -619,7 +619,7 @@ an answer; a quota notice in a 200 body is not).
 
 All subdomain sources run only on apex names (`HasSLDInScope`, which
 Known-FQDN sets on exact scope domains), need an FQDN→FQDN
-transformation, store through `StoreFQDNsWithSource` (15 s per name,
+transformation, store through `StoreFQDNsWithSource` (2 min per name,
 section 9.3), and follow 6.1 unless noted.
 
 | Source | Endpoint and auth | Pos, confidence | Notes |
@@ -1200,11 +1200,17 @@ answer stored its first 30 seconds and every later name failed. On one
 run ~47,600 of IP-THC's names were dropped, and the lookup was still
 marked.
 
-**Hypermass:** each item gets its own 15 s deadline; storing stops when
+**Hypermass:** each item gets its own 2-minute deadline (15 s before
+PR #63); storing stops when
 the session ends; failures are logged once per batch (`failed to store
 names`, with counts and the first error). `StoreFQDNsWithSourceCount`
 reports the failures; IP-THC uses it to stay unmarked. About 25 sources
 use these helpers; only IP-THC retries on failure so far.
+
+The DNS handlers do the same per record (`plugins/dns/store.go`, PR #63).
+A whole answer shared 3 to 30 s before, and while the database was busy the
+rest of it was lost. TXT, CNAME and address lookups are marked as done only
+when all their records are stored.
 
 ### 9.4 Dispatcher: stranded leases and panics (`engine/registry/pipelines.go`)
 

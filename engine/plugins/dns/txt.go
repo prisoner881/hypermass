@@ -7,7 +7,6 @@ package dns
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -54,7 +53,6 @@ func (d *dnsTXT) check(e *et.Event) error {
 		props = d.lookup(e, e.Entity, since)
 	} else {
 		txtRecords = d.query(e, e.Entity)
-		d.store(e, e.Entity, txtRecords)
 	}
 
 	if len(txtRecords) > 0 || len(props) > 0 {
@@ -99,7 +97,7 @@ func (d *dnsTXT) query(e *et.Event, name *dbt.Entity) []dns.RR {
 	switch err {
 	case nil:
 		txtRecords = append(txtRecords, rr...)
-		support.MarkAssetMonitored(e.Session, name, d.source)
+		d.storeAndMark(e, name, rr)
 	case support.ErrFailedMaxDNSAttempts:
 		e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
 			slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
@@ -108,31 +106,50 @@ func (d *dnsTXT) query(e *et.Event, name *dbt.Entity) []dns.RR {
 	return txtRecords
 }
 
-func (d *dnsTXT) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
+// storeAndMark marks the lookup as done only once its records are stored: a
+// lookup marked first and then not stored completely lost the other records
+// and was skipped for the length of the TTL.
+func (d *dnsTXT) storeAndMark(e *et.Event, name *dbt.Entity, rr []dns.RR) {
+	if failed := d.store(e, name, rr); failed.n == 0 {
+		support.MarkAssetMonitored(e.Session, name, d.source)
+	}
+}
+
+func (d *dnsTXT) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) *storeFailures {
+	var stored int
+	failed := &storeFailures{}
 
 	for _, record := range rr {
 		if record.Header().Rrtype != dns.TypeTXT {
 			continue
 		}
 
-		txtValue := strings.Join((record.(*dns.TXT)).Txt, " ")
-		_, err := e.Session.DB().CreateEntityProperty(ctx, fqdn, &oamdns.DNSRecordProperty{
-			PropertyName: "dns_record",
-			Header: oamdns.RRHeader{
-				RRType: int(dns.TypeTXT),
-				Class:  int(record.Header().Class),
-				TTL:    int(record.Header().Ttl),
-			},
-			Data: txtValue,
-		})
-		if err != nil {
-			msg := fmt.Sprintf("failed to create entity property for %s: %s", txtValue, err)
-			e.Session.Log().Error(msg, "error", err.Error(),
-				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+		if err := d.storeTXT(e, fqdn, record.(*dns.TXT)); err != nil {
+			failed.add(err)
+			continue
 		}
+		stored++
 	}
+
+	failed.log(e, fqdn.Asset.Key(), stored, d.plugin.name, d.name)
+	return failed
+}
+
+// storeTXT stores one record under a deadline of its own (see storeRecord).
+func (d *dnsTXT) storeTXT(e *et.Event, fqdn *dbt.Entity, record *dns.TXT) error {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
+	defer cancel()
+
+	_, err := e.Session.DB().CreateEntityProperty(ctx, fqdn, &oamdns.DNSRecordProperty{
+		PropertyName: "dns_record",
+		Header: oamdns.RRHeader{
+			RRType: int(dns.TypeTXT),
+			Class:  int(record.Header().Class),
+			TTL:    int(record.Header().Ttl),
+		},
+		Data: strings.Join(record.Txt, " "),
+	})
+	return err
 }
 
 func (d *dnsTXT) process(e *et.Event, fqdn *dbt.Entity, txtRecords []dns.RR, props []*oamdns.DNSRecordProperty) {

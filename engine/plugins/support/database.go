@@ -23,11 +23,15 @@ import (
 	oamplat "github.com/owasp-amass/open-asset-model/platform"
 )
 
-// storeItemTimeout bounds the database writes for one stored name or email
-// address. Each item gets its own deadline: one deadline shared by a whole
-// batch let the first 30 seconds of a large answer (IP-THC returns up to
-// 50,000 names for a domain) be stored and failed every name after that.
-const storeItemTimeout = 15 * time.Second
+// StoreItemTimeout bounds the database writes for one stored item: a name,
+// an email address or a DNS record. Each item gets its own deadline: one
+// deadline shared by a whole batch let the first 30 seconds of a large answer
+// (IP-THC returns up to 50,000 names for a domain) be stored and failed every
+// name after that. It is long because writes wait their turn: with dozens of
+// enumerations on one database that takes many seconds, and an item given up
+// is missing from the results. It stays below the limit of one write
+// (detachedWriteTimeout in engine/sessions).
+const StoreItemTimeout = 2 * time.Minute
 
 // StoreFQDNsWithSource stores the names as FQDNs tagged with the source and
 // returns the stored entities. Failures are logged once per call, as a
@@ -82,7 +86,7 @@ func storeEach(session et.Session, items []string, src *et.Source, plugin, handl
 			break
 		}
 
-		ctx, cancel := context.WithTimeout(session.Ctx(), storeItemTimeout)
+		ctx, cancel := context.WithTimeout(session.Ctx(), StoreItemTimeout)
 		a, err := session.DB().CreateAsset(ctx, asset(item))
 		if err == nil && a != nil {
 			results = append(results, a)
