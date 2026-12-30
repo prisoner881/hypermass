@@ -7,6 +7,7 @@ package sessions
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -231,5 +232,63 @@ func TestWriteGuardUnwrapsToTheWrappedRepository(t *testing.T) {
 	}
 	if got, ok := u.Unwrap().(*postgres.PostgresRepository); !ok || got != inner {
 		t.Fatalf("Unwrap returned %T %p, want the wrapped repository %p", u.Unwrap(), got, inner)
+	}
+}
+
+// flakyRepo fails its first writes with the given error.
+type flakyRepo struct {
+	repository.Repository
+	mu    sync.Mutex
+	fails int
+	err   error
+	calls int
+}
+
+func (f *flakyRepo) CreateAsset(_ context.Context, a oam.Asset) (*dbt.Entity, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.calls <= f.fails {
+		return nil, f.err
+	}
+	return &dbt.Entity{ID: "1", Asset: a}, nil
+}
+
+type stateError string
+
+func (e stateError) Error() string    { return "SQLSTATE " + string(e) }
+func (e stateError) SQLState() string { return string(e) }
+
+// A write the database rolled back because of other writes is sent again;
+// any other failure is reported at once.
+func TestWriteGuardRetries(t *testing.T) {
+	old := writeRetryDelay
+	writeRetryDelay = time.Millisecond
+	defer func() { writeRetryDelay = old }()
+
+	for _, tc := range []struct {
+		name      string
+		err       error
+		fails     int
+		wantErr   bool
+		wantCalls int
+	}{
+		{"deadlock", fmt.Errorf("tx (pg): %w", stateError("40P01")), 2, false, 3},
+		{"serialization", stateError("40001"), 1, false, 2},
+		{"connection closed", errors.New("commit: failed to deallocate cached statement(s): conn closed"), 1, false, 2},
+		{"never succeeds", stateError("40P01"), 99, true, writeAttempts},
+		{"bad data", stateError("22P05"), 99, true, 1},
+		{"other error", errors.New("the asset is invalid"), 99, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &flakyRepo{fails: tc.fails, err: tc.err}
+			ent, err := guardWrites(f).CreateAsset(context.Background(), &oamdns.FQDN{Name: "www.example.com"})
+			if (err != nil) != tc.wantErr || (err == nil && ent == nil) {
+				t.Errorf("CreateAsset = %v, %v; want an error: %v", ent, err, tc.wantErr)
+			}
+			if f.calls != tc.wantCalls {
+				t.Errorf("the write was sent %d times, want %d", f.calls, tc.wantCalls)
+			}
+		})
 	}
 }

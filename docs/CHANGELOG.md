@@ -54,6 +54,12 @@ through the asset graph. In three of 40 enumerations running at once, 80 to
 95 tasks were waiting for it. Now only tasks whose organization could be the
 same one (by name, legal name or registration number) wait for each other,
 and an organization that was already found needs no lock.
+**PR #61 (12-30) — writes the database rolled back are sent again.** When
+two enumerations update the same rows in a different order, PostgreSQL ends
+one of the two writes (a deadlock). About nine per minute were counted with
+25 to 27 enumerations running at once. Nothing tried again, so the asset or
+relation was missing from the results. Deadlocks, conflicts and closed
+connections are now retried up to three times, with a short, uneven pause.
 
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
