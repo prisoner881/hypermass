@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/config"
@@ -96,7 +97,7 @@ func (f *fakeWHOIS) serve(c net.Conn) {
 			p, _ := addr.Prefix(24)
 			_, _ = io.WriteString(c, "15148 | "+line+" | "+p.String()+" | US | ARIN | 2001-01-01 | BLACKBAUD-ASN\n")
 		}
-		return // one query per connection; "end" is not newline-terminated
+		return // one query per connection
 	}
 }
 
@@ -237,6 +238,47 @@ func TestWHOISFailureLogged(t *testing.T) {
 	}
 	if support.KnownUnrouted(sess, netip.MustParseAddr("198.51.100.8")) {
 		t.Error("a failed query was recorded as an unrouted network")
+	}
+}
+
+// The query's last line is complete: the service answers a query without the
+// final line break only after waiting five seconds for more.
+func TestWhoisQueryEndsWithLineBreak(t *testing.T) {
+	proxytest.SetEnv(t, "", "")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("cannot listen on localhost: %v", err)
+	}
+	defer func() { _ = ln.Close() }()
+	got := make(chan string, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close() }()
+		_ = c.SetReadDeadline(time.Now().Add(time.Second))
+		var q strings.Builder
+		buf := make([]byte, 256)
+		for !strings.HasSuffix(q.String(), "end\n") {
+			n, err := c.Read(buf)
+			q.Write(buf[:n])
+			if err != nil {
+				break
+			}
+		}
+		got <- q.String()
+		_, _ = io.WriteString(c, "15148 | 216.235.194.10 | 216.235.194.0/24 | US | ARIN | 2001-01-01 | BLACKBAUD-ASN\n")
+	}()
+
+	bt := NewBGPTools().(*bgpTools)
+	bt.addr = "127.0.0.1"
+	bt.port = ln.Addr().(*net.TCPAddr).Port
+	if _, err := bt.whois(context.Background(), "216.235.194.10"); err != nil {
+		t.Fatal(err)
+	}
+	if q := <-got; q != "begin\n216.235.194.10\nend\n" {
+		t.Errorf("query = %q", q)
 	}
 }
 

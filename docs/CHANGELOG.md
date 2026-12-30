@@ -43,6 +43,11 @@ once this took 95 % of the engine's time (CPU profile): they finished 35 to
 session now share one count per two seconds. They are also let through in
 batches that add up to the limit, instead of all together. Counting itself
 takes about 40 % less time, which `/backlog` and `/stats` benefit from too.
+**PR #59 (12-30) — BGP.Tools questions end with a line break.** The query
+ended in `end` without one. The service then waited five seconds for more
+before it answered: 5.3 s per lookup instead of 0.3 s, measured with the same
+addresses. Many enumerations behind one proxy had thousands of lookups in
+line, and nearly all of them passed the engine's 10-second limit.
 
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
