@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +23,44 @@ import (
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
-var createOrgLock sync.Mutex
+// createOrgLocks keep two tasks from creating the same organization twice.
+// There is a fixed number of them, and an organization uses the ones that its
+// names and registration number hash to. Tasks therefore wait only for others
+// whose organization could be the same one. A single lock used to cover them
+// all, and it is held during a walk through the asset graph: up to 95 tasks
+// of one enumeration were found waiting for it.
+var createOrgLocks [256]sync.Mutex
+
+// lockOrg takes the locks for an organization and returns the function that
+// releases them. They are always taken in ascending order, so that two tasks
+// sharing several of them cannot block each other.
+func lockOrg(name string, o *oamorg.Organization) func() {
+	keys := []string{"n:" + ExtractBrandName(strings.ToLower(name)), "n:" + strings.ToLower(o.Name)}
+	if o.LegalName != "" {
+		keys = append(keys, "n:"+ExtractBrandName(strings.ToLower(o.LegalName)))
+	}
+	if o.RegistrationID != "" {
+		keys = append(keys, "r:"+strings.ToLower(o.RegistrationID))
+	}
+
+	var idx []int
+	for _, k := range keys {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(k))
+		idx = append(idx, int(h.Sum32()%uint32(len(createOrgLocks))))
+	}
+	slices.Sort(idx)
+	idx = slices.Compact(idx)
+
+	for _, i := range idx {
+		createOrgLocks[i].Lock()
+	}
+	return func() {
+		for _, i := range idx {
+			createOrgLocks[i].Unlock()
+		}
+	}
+}
 
 func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamorg.Organization, src *et.Source) (*dbt.Entity, error) {
 	if o == nil || o.Name == "" {
@@ -40,15 +79,15 @@ func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamor
 	orgent := lookupOrgByClaims(sess, dName, o, src)
 
 	o.Name = genNormName(o)
-	// Graph walk (may hit the shared DB). Do not hold createOrgLock.
+	// Graph walk (may hit the shared DB). Do not hold the locks.
 	if orgent == nil && obj != nil {
 		orgent = dedupChecks(sess, obj, o)
 	}
 
-	createOrgLock.Lock()
-	defer createOrgLock.Unlock()
-
+	// Only an organization that may have to be created needs the locks. They
+	// are held until its name claims are stored, by which others find it.
 	if orgent == nil {
+		defer lockOrg(dName, o)()
 		orgent = lookupOrgByClaims(sess, dName, o, src)
 	}
 	if orgent == nil {

@@ -2630,6 +2630,16 @@ reasons: **Known-FQDN** dispatches every name ever stored under each seed
 domain (no age limit), and their resolutions flood IPAddress. Fills then
 wait until that replay drains. That is expected.
 
+## 13.9a Storing organizations (`support/org/org.go`, PR #60)
+
+`CreateOrgAsset` looks for an existing organization and creates one when
+there is none. `lockOrg` keeps two tasks from creating the same one twice:
+256 fixed locks, chosen by the names and the registration number, always
+taken in ascending order. They are held until the name claims are stored, by
+which later tasks find the organization. To recognize a queue here: many
+goroutines in `CreateOrgAsset` waiting for a mutex in
+`/debug/pprof/goroutine?debug=1`.
+
 ## 13.10 Open items on 1.1
 
 - **Seed name match** (proposed, on hold by the operator's decision): a

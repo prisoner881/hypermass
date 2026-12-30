@@ -48,6 +48,12 @@ ended in `end` without one. The service then waited five seconds for more
 before it answered: 5.3 s per lookup instead of 0.3 s, measured with the same
 addresses. Many enumerations behind one proxy had thousands of lookups in
 line, and nearly all of them passed the engine's 10-second limit.
+**PR #60 (12-30) — organizations are stored side by side.** One lock let an
+engine store a single organization at a time, and it was held during a walk
+through the asset graph. In three of 40 enumerations running at once, 80 to
+95 tasks were waiting for it. Now only tasks whose organization could be the
+same one (by name, legal name or registration number) wait for each other,
+and an organization that was already found needs no lock.
 
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
