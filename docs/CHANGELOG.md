@@ -34,6 +34,16 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## After 1.2.4 (not released)
 
+**PR #63 (12-30) — every DNS record gets its own database deadline.** The DNS
+handlers stored a whole answer under one deadline (5 s for NS and MX, 10 s for
+CNAME and PTR, 30 s for addresses and TXT). While the database was busy the
+rest of the answer was dropped: `DNS … context deadline exceeded`, about 1,800
+times in 38 enumerations sharing one database. This is PR #25's fault, in the
+handlers it did not cover. Each record now has 2 minutes, as each name of a
+source does (was 15 s). A TXT, CNAME or address lookup is marked as done only
+when all its records are stored; TXT was marked before storing, so what was
+lost stayed lost for the TTL. Failures are logged once per answer, with counts.
+
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its
 90 s limit on 2 of 61 runs, and the fallback then checked IPs one at a time

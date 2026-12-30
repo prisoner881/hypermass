@@ -19,7 +19,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	"github.com/owasp-amass/open-asset-model/general"
 	"github.com/owasp-amass/resolve/utils"
 	"golang.org/x/net/publicsuffix"
 )
@@ -253,75 +252,59 @@ func (d *dnsSubs) query(e *et.Event, subdomain string) []*relSubs {
 
 func (d *dnsSubs) store(e *et.Event, name string, rr []dns.RR) []*relSubs {
 	var alias []*relSubs
+	failed := &storeFailures{}
 
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 5*time.Second)
-	defer cancel()
-
-	fqdn, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
-	if err != nil || fqdn == nil {
+	fqdn, err := d.storeName(e, name)
+	if err != nil {
+		failed.n, failed.first = len(rr), err
+		failed.log(e, name, 0, d.plugin.name, d.name)
 		return alias
 	}
 
 	for _, record := range rr {
-		var a *dbt.Entity
-		var edge *dbt.Edge
+		var target string
+		var rel oam.Relation
 
-		if record.Header().Rrtype == dns.TypeNS {
-			data := utils.RemoveLastDot((record.(*dns.NS)).Ns)
-
-			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
-			if err == nil && a != nil {
-				edge, err = e.Session.DB().CreateEdge(ctx, &dbt.Edge{
-					Relation: &oamdns.BasicDNSRelation{
-						Name: "dns_record",
-						Header: oamdns.RRHeader{
-							RRType: int(record.Header().Rrtype),
-							Class:  int(record.Header().Class),
-							TTL:    int(record.Header().Ttl),
-						},
-					},
-					FromEntity: fqdn,
-					ToEntity:   a,
-				})
-			}
-		} else if record.Header().Rrtype == dns.TypeMX {
-			data := utils.RemoveLastDot((record.(*dns.MX)).Mx)
-
-			a, err = e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: data})
-			if err == nil && a != nil {
-				edge, err = e.Session.DB().CreateEdge(ctx, &dbt.Edge{
-					Relation: &oamdns.PrefDNSRelation{
-						Name: "dns_record",
-						Header: oamdns.RRHeader{
-							RRType: int(record.Header().Rrtype),
-							Class:  int(record.Header().Class),
-							TTL:    int(record.Header().Ttl),
-						},
-						Preference: int((record.(*dns.MX)).Preference),
-					},
-					FromEntity: fqdn,
-					ToEntity:   a,
-				})
-			}
-		} else {
+		header := oamdns.RRHeader{
+			RRType: int(record.Header().Rrtype),
+			Class:  int(record.Header().Class),
+			TTL:    int(record.Header().Ttl),
+		}
+		switch v := record.(type) {
+		case *dns.NS:
+			target = v.Ns
+			rel = &oamdns.BasicDNSRelation{Name: "dns_record", Header: header}
+		case *dns.MX:
+			target = v.Mx
+			rel = &oamdns.PrefDNSRelation{Name: "dns_record", Header: header, Preference: int(v.Preference)}
+		default:
 			continue
 		}
 
-		if err == nil && edge != nil {
-			alias = append(alias, &relSubs{rtype: "dns_record", alias: fqdn, target: a})
-			_, _ = e.Session.DB().CreateEdgeProperty(ctx, edge, &general.SourceProperty{
-				Source:     d.plugin.source.Name,
-				Confidence: d.plugin.source.Confidence,
-			})
-		} else {
-			e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+		a, err := storeRecord(e, fqdn, &oamdns.FQDN{Name: utils.RemoveLastDot(target)}, rel, d.plugin.source)
+		if err != nil {
+			failed.add(err)
+			continue
 		}
+		alias = append(alias, &relSubs{rtype: "dns_record", alias: fqdn, target: a})
 	}
 
+	failed.log(e, name, len(alias), d.plugin.name, d.name)
 	if len(alias) > 0 {
 		d.plugin.addApex(name, fqdn)
 	}
 	return alias
+}
+
+func (d *dnsSubs) storeName(e *et.Event, name string) (*dbt.Entity, error) {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
+	defer cancel()
+
+	fqdn, err := e.Session.DB().CreateAsset(ctx, &oamdns.FQDN{Name: name})
+	if err == nil && fqdn == nil {
+		err = errNothingStored
+	}
+	return fqdn, err
 }
 
 func (d *dnsSubs) process(e *et.Event, results []*relSubs) {

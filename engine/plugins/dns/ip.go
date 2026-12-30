@@ -5,7 +5,6 @@
 package dns
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net"
@@ -18,7 +17,6 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
-	"github.com/owasp-amass/open-asset-model/general"
 	oamnet "github.com/owasp-amass/open-asset-model/network"
 )
 
@@ -161,29 +159,31 @@ func (d *dnsIP) query(e *et.Event, name *dbt.Entity) []*relIP {
 		return ips
 	}
 
+	complete := true
 	for _, qtype := range d.queries {
 		rr, err := support.PerformQuery(e.Session.Ctx(), fqdn.Name, qtype)
 		d.plugin.recordForward(e, d.name, fqdn.Name, err)
 		switch err {
 		case nil:
-			if records := d.store(e, name, rr); len(records) > 0 {
-				ips = append(ips, records...)
-				support.MarkAssetMonitored(e.Session, name, d.source)
-			}
+			records, failed := d.store(e, name, rr)
+			ips = append(ips, records...)
+			complete = complete && failed.n == 0
 		case support.ErrFailedMaxDNSAttempts:
 			e.Session.Log().Warn(err.Error(), "fqdn", fqdn.Name,
 				slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
 		}
 	}
 
+	// the A and AAAA lookups share one mark
+	if len(ips) > 0 && complete {
+		support.MarkAssetMonitored(e.Session, name, d.source)
+	}
 	return ips
 }
 
-func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
+func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) ([]*relIP, *storeFailures) {
 	var ips []*relIP
-
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
+	failed := &storeFailures{}
 
 	for _, record := range rr {
 		var ip net.IP
@@ -205,36 +205,26 @@ func (d *dnsIP) store(e *et.Event, fqdn *dbt.Entity, rr []dns.RR) []*relIP {
 			continue
 		}
 
-		ipaddr, err := e.Session.DB().CreateAsset(ctx, &oamnet.IPAddress{
+		ipaddr, err := storeRecord(e, fqdn, &oamnet.IPAddress{
 			Address: addr,
 			Type:    ipType,
-		})
-		if err != nil || ipaddr == nil {
-			e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", d.plugin.name, "handler", d.name))
+		}, &oamdns.BasicDNSRelation{
+			Name: "dns_record",
+			Header: oamdns.RRHeader{
+				RRType: int(record.Header().Rrtype),
+				Class:  int(record.Header().Class),
+				TTL:    int(record.Header().Ttl),
+			},
+		}, d.source)
+		if err != nil {
+			failed.add(err)
 			continue
 		}
-
-		if edge, err := e.Session.DB().CreateEdge(ctx, &dbt.Edge{
-			Relation: &oamdns.BasicDNSRelation{
-				Name: "dns_record",
-				Header: oamdns.RRHeader{
-					RRType: int(record.Header().Rrtype),
-					Class:  int(record.Header().Class),
-					TTL:    int(record.Header().Ttl),
-				},
-			},
-			FromEntity: fqdn,
-			ToEntity:   ipaddr,
-		}); err == nil && edge != nil {
-			ips = append(ips, &relIP{rtype: "dns_record", ip: ipaddr})
-			_, _ = e.Session.DB().CreateEdgeProperty(ctx, edge, &general.SourceProperty{
-				Source:     d.source.Name,
-				Confidence: d.source.Confidence,
-			})
-		}
+		ips = append(ips, &relIP{rtype: "dns_record", ip: ipaddr})
 	}
 
-	return ips
+	failed.log(e, fqdn.Asset.Key(), len(ips), d.plugin.name, d.name)
+	return ips, failed
 }
 
 func (d *dnsIP) process(e *et.Event, name string, addrs []*relIP) {
