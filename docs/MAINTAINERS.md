@@ -972,7 +972,7 @@ FQDN pipeline, position 37, `HasSLDInScope`-gated.
 - **Cost:** at least one minute per scope domain per session (outside the
   TTL), during which that domain's HTTP probing waits. Discovered names
   are not affected (6.5).
-- **Limit per session (after 1.2.5):** the session stops asking 10 minutes
+- **Limit per session (1.2.6):** the session stops asking 10 minutes
   after its first lookup (`siteDossierBudget`), or after two lookups in a
   row without an answer (`siteDossierMaxFailures`). The other scope domains
   pass at once and stay unmarked, so a later session asks for them; one log
@@ -2224,7 +2224,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.5`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.6`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2248,6 +2248,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `phonenumbers` v1.8.1 and wappalyzergo v0.3.16 (4.3). Tag: `hypermass-v1.2.4`.
 - **Hypermass 1.2.5** is `hypermass-1.2` after PR #64 (2026-12-30): PRs
   #58 to #63, for many enumerations side by side. Tag: `hypermass-v1.2.5`.
+- **Hypermass 1.2.6** is `hypermass-1.2` after PR #66 (2026-12-31): the limit
+  on SiteDossier per session (4.14). Tag: `hypermass-v1.2.6`.
 
 ---
 

@@ -19,7 +19,7 @@ anything else; section 10 is a checklist for taking over.
 3. `docs/CHANGELOG.md` when you need the history of a change.
 4. `docs/MAINTAINERS.md` for file-level detail and incident write-ups.
 
-State as of **2026-12-30**, at release `hypermass-v1.2.5`. Things move
+State as of **2026-12-31**, at release `hypermass-v1.2.6`. Things move
 quickly here (six pull requests can land in an evening), so check the
 branch head, tags and open pull requests against GitHub first.
 
@@ -32,12 +32,12 @@ branch head, tags and open pull requests against GitHub first.
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
 | Active branch | `hypermass-1.2`, also GitHub's default branch; new work lands here by PR |
-| Latest release | `hypermass-v1.2.5`, an annotated tag on the merge of PR #64, 2026-12-30. Apart from docs, the code is that of `a4825fa1` |
+| Latest release | `hypermass-v1.2.6`, an annotated tag on the merge of PR #66, 2026-12-31: 1.2.5 plus a limit on SiteDossier per session |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
-| Earlier releases | `hypermass-v1.2.4` and `v1.2.3` (12-29), `v1.2.2` and `v1.2.1` (12-28), `v1.2.0` (12-03), all on `hypermass-1.2`; `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2. Only 1.0 and 1.2.0 have a GitHub release page; 1.2.1 to 1.2.5 are tags only |
+| Earlier releases | `hypermass-v1.2.5` (12-30), `v1.2.4` and `v1.2.3` (12-29), `v1.2.2` and `v1.2.1` (12-28), `v1.2.0` (12-03), all on `hypermass-1.2`; `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2. Only 1.0 and 1.2.0 have a GitHub release page; 1.2.1 to 1.2.6 are tags only |
 | Open pull requests | none at the time of writing, apart from the one that carries this update |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.5` to stay on the release). The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.6` to stay on the release). The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
 | Toolchain | Go 1.26.12 in the `Dockerfile` and CI; `go.mod` says 1.26.0, which is only the minimum |
 | Last verified runs | 41 live enumerations on the 1.2.4 code and 8 on the code just before PR #52, all ended with exit code 0 and without a panic (section 6). The session-end sweep's 90 s limit was still hit on 2 of 61 sweeps; fixed by PR #55 |
 
@@ -299,6 +299,7 @@ enumerations.
 
 | PR | Release | What | Live |
 |---|---|---|---|
+| #66 | 1.2.6 | SiteDossier: a session stops asking after 10 minutes or two lookups in a row without an answer | Two enumerations that had been almost idle after about 2.5 hours ended in 14 minutes each when started again, exit code 0, same number of FQDNs and addresses |
 | #58–#63 | 1.2.5 | Many enumerations side by side: one backlog count per session, BGP.Tools without its 5 s wait, organizations stored side by side, rolled back writes sent again, a patient start, a deadline per DNS record | See "The 1.2.5 build" below |
 | #52 | 1.2.4 | wappalyzergo v0.3.16. "Hostinger Horizons" is now "Hostinger AI Builder" and is stored as a new product | Two enumerations ended cleanly in 18 and 16 minutes, with 975 and 82 technology detections. Old and new versions were compared on sample pages by calling the library directly, **not** through the engine on the same site |
 | #51 | 1.2.4 | `nyaruka/phonenumbers` v1.8.1 (GO-2026-7098) | In the enumerations below |

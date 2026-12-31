@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.5, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.6, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.6 | `hypermass-v1.2.6` on `hypermass-1.2` | 2026-12-31 | #65–#66 |
 | 1.2.5 | `hypermass-v1.2.5` on `hypermass-1.2` | 2026-12-30 | #53–#64 |
 | 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#52 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
@@ -33,17 +34,23 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## Unreleased
+## Hypermass 1.2.6 (`hypermass-v1.2.6`, 2026-12-31)
 
-**SiteDossier no longer holds up a whole scan (12-31).** The site asks for
+The annotated tag belongs on the merge commit of PR #66.
+
+**PR #66 (12-31) — SiteDossier no longer holds up a whole scan.** The site asks for
 a minute between requests, and every domain of a company waited for its
 turn. With several engines behind one caching proxy the turn never came
 within the two-minute timeout, so scans that were otherwise finished sat
 almost idle for hours. A session now stops asking after 10 minutes, or
 after two lookups in a row without an answer. The remaining domains are
 skipped and not marked, so a later session asks for them (MAINTAINERS 4.14).
+Live: two enumerations that were still running after about 2.5 hours, almost
+idle, were started again on this code and ended in 14 minutes each, exit code
+0, with the same number of FQDNs and addresses. What the first run had already
+looked up was not asked again, so not all of the gain is this change.
 
-**`ips_by_domains` answers for large companies (12-30, SQL only, no engine
+**PR #65: `ips_by_domains` answers for large companies (12-30, SQL only, no engine
 change).** The function found a company's addresses in about a second, then
 fetched them one by one. A company that owns a /16 has 70,000, and each
 fetch waited for the disk (about 10 ms), so the call ran for many minutes.
