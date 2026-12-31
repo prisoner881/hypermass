@@ -170,6 +170,46 @@ func TestOwnedFillStopsWhenSessionEndsWhilePaused(t *testing.T) {
 	}
 }
 
+// Fills that wait together share one count of the backlog per interval, and
+// are let through one batch at a time once there is room.
+func TestOwnedFillsShareOneBacklogCount(t *testing.T) {
+	old := fillPauseInterval
+	fillPauseInterval = 50 * time.Millisecond
+	defer func() { fillPauseInterval = old }()
+
+	base, _ := newP1Session(t, "enforce")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	b := &fullBacklog{full: 1 << 30}
+	s := &fillSession{p1Session: base, ctx: ctx, backlog: b}
+	fillGates.Delete(s.ID())
+
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); waitForFillRoom(s) }()
+	}
+	time.Sleep(500 * time.Millisecond)
+	cancel()
+	wg.Wait()
+	if got := b.calls.Load(); got < 2 || got > 12 {
+		t.Errorf("100 waiting fills counted the backlog %d times in 10 intervals, want about 10", got)
+	}
+
+	// an empty backlog has room for ownedFillMaxBacklog addresses, not for a batch from every fill
+	g, empty := &fillGate{}, &fullBacklog{}
+	fillPauseInterval = time.Hour
+	var admitted int
+	for i := 0; i < 200; i++ {
+		if g.admit(empty) {
+			admitted++
+		}
+	}
+	if want := ownedFillMaxBacklog / ownedFillCheckEvery; admitted != want {
+		t.Errorf("%d batches let through on one count, want %d", admitted, want)
+	}
+}
+
 type ipScope struct{ et.Scope }
 
 func (ipScope) IsAssetInScope(a oam.Asset, _ int) (oam.Asset, int) { return a, 100 }

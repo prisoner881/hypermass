@@ -137,7 +137,7 @@ func defineOptionFlags(fs *flag.FlagSet, args *Args) {
 	fs.BoolVar(&args.Options.Rigid, "rigid", false, "disable scope expansion")
 	fs.BoolVar(&args.Options.ScopeJSON, "scope-json", false,
 		"At the end, print the session scope (domains, netblocks, ASNs, IPs) to stdout as one JSON line, even with -silent")
-	fs.BoolVar(&args.Options.Silent, "silent", false, "Disable all output during execution")
+	fs.BoolVar(&args.Options.Silent, "silent", false, "Disable all output during execution, except fatal errors and starting assets that were lost")
 	fs.BoolVar(&args.Options.Verbose, "v", false, "Output status / debug / troubleshooting info")
 }
 
@@ -185,18 +185,18 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 
 	c, err := client.NewClient(url)
 	if err != nil {
-		_, _ = afmt.R.Fprintf(color.Error, "Failed to create an Amass engine API client: %v\n", err)
+		reportError("Failed to create an Amass engine API client: %v\n", err)
 		os.Exit(1)
 	}
 	defer c.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), sessionTimeout)
 	defer cancel()
 
 	// Create a new enumeration session on the engine server
 	token, err := c.CreateSession(ctx, cfg)
 	if err != nil {
-		_, _ = afmt.R.Fprintf(color.Error, "Failed to create a session with the Amass engine: %v\n", err)
+		reportError("Failed to create a session with the Amass engine: %v\n", err)
 		os.Exit(1)
 	}
 	defer func() {
@@ -210,7 +210,7 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 
 	l, err := selectLogger(dir, logfile)
 	if err != nil {
-		_, _ = afmt.R.Fprintf(color.Error, "Failed to create the logger: %v\n", err)
+		reportError("Failed to create the logger: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -223,22 +223,13 @@ func CLIWorkflow(cmdName string, clArgs []string) {
 
 	messages, err := c.Subscribe(ctx, token)
 	if err != nil {
-		_, _ = afmt.R.Fprintf(color.Error, "Failed to subscribe to the Amass engine log messages: %v\n", err)
+		reportError("Failed to subscribe to the Amass engine log messages: %v\n", err)
 		os.Exit(1)
 	}
 
 	var count int
 	// create all assets defined in the scope on the server
-	for _, a := range convertScopeToAssets(cfg.Scope) {
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		defer cancel()
-
-		if _, err := c.CreateAsset(ctx, token, a); err != nil {
-			_, _ = afmt.R.Fprintf(color.Error, "Failed to create asset on the engine: %v\n", err)
-			continue
-		}
-		count++
-	}
+	count += createSeeds(c, token, convertScopeToAssets(cfg.Scope))
 
 	// create the provided DNS names on the server using bulk transfer
 	var fcount int

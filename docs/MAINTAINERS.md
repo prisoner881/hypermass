@@ -1394,6 +1394,10 @@ existing budget.
 WHOIS client ignores the environment on its own, so keep using
 `whoisClient` in `whois/fqdn_lookup.go`, not `whoisclient.Whois`.
 
+**The question's last line break (PR #59).** A bulk query is `begin`, the
+address and `end`, each on its own line. Without the line break after `end`
+the service answers only after five seconds of silence.
+
 ## 7.3 BGP.Tools mutex serialisation ("Stage 1")
 
 The same mutex was held across the network call, serialising every novel
@@ -1738,6 +1742,11 @@ Test with `pgbench -M prepared -c 50`.
   sends it to the engine with each new session.
 
 ## 9.7 `enum -silent` discards error messages
+
+**Since PR #62** errors that end the enumeration at its start, and starting
+assets the engine did not accept, are printed to stderr with `-silent` too
+(`reportError` in `internal/enum/seeds.go`). The rest of this section still
+applies to all other messages.
 
 `-silent` points both `color.Output` and `color.Error` at `io.Discard`
 (`internal/enum/cli.go`). Every `oam_enum` failure therefore exits 1 with
@@ -2163,7 +2172,7 @@ after 40 (6.5).
 | `maxRDAPRangePrefixes` (per-IP RDAP range split, 1.1) | 8 | `api/rdap/ipaddr.go` |
 | `maxRegisteredNetblocks` (netblocks per record walked, 1.1) | 64 | `horizontals/plugin.go` |
 | `maxAdmittedNetblocks` (owned record's netblocks admitted, 1.1) | 256 | `api/rdap/ipnet.go` |
-| `storeItemTimeout` (per stored name, 1.1) | 15 s | `support/database.go` |
+| `StoreItemTimeout` (per stored name or DNS record) | 2 min (15 s before PR #63) | `support/database.go` |
 | `detachedWriteTimeout` (write guard, 1.1) | 5 min | `sessions/write_guard.go` |
 | `BrokenReverseZoneFailures` (per /24, 1.1) | 5 | `support/reverse_dns.go` |
 | `BrokenForwardZoneNames` (distinct names per zone, 1.1) | 10 | `support/reverse_dns.go` |
@@ -2205,7 +2214,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.4`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.5`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2227,6 +2236,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   RDAP/WHOIS (4.11), port-43 lookups through the proxy (7.2),
   CertSpotter retries (4.8), Go 1.26.12 (11.5), `x/net` v0.65.0,
   `phonenumbers` v1.8.1 and wappalyzergo v0.3.16 (4.3). Tag: `hypermass-v1.2.4`.
+- **Hypermass 1.2.5** is `hypermass-1.2` after PR #64 (2026-12-30): PRs
+  #58 to #63, for many enumerations side by side. Tag: `hypermass-v1.2.5`.
 
 ---
 
@@ -2535,6 +2546,10 @@ some APNIC records.
   (`savepoint: conn closed`, `commit: conn closed`).
 
 **asset-db must stay as it is** (no fork, no patch, no upstream PR). So:
+- **Retry** (`writeWithRetry` in `sessions/write_guard.go`, PR #61): a write
+  that failed with SQLSTATE 40P01 or 40001, or because the connection closed,
+  is sent again, at most `writeAttempts` (4) times in all. Safe because
+  writes are idempotent upserts. All other errors are returned at once.
 - **Write guard** (`sessions/write_guard.go`): the session wraps its
   repository; every create and delete runs under a context the caller
   cannot cancel, bounded at 5 minutes (asset-db's own batch limit). The
@@ -2546,19 +2561,26 @@ some APNIC records.
   `StoreFQDNsWithSource` / `StoreEmailsWithSource` gave a whole batch one
   30 s deadline, so the first 30 s of a large answer were stored and
   everything after failed (IP-THC returns up to 50,000 names: ~47,600 of
-  Mailchimp's were dropped). Each name now gets 15 s; failures are logged
+  Mailchimp's were dropped). Each name now gets 2 minutes (15 s until
+  PR #63: dozens of enumerations on one database queue longer); failures are logged
   once per batch (`failed to store names … failed=N stored=M error=…`).
   `StoreFQDNsWithSourceCount` reports the failures; IP-THC uses it to
   leave a lookup unmarked when names failed. The ~24 other callers still
   mark regardless.
+- **Per-record deadlines in the DNS handlers** (`plugins/dns/store.go`,
+  PR #63): `storeRecord` writes one record's target and relation under its own
+  `StoreItemTimeout`; before, a whole answer shared 3 to 30 s. TXT, CNAME and
+  address lookups are marked only when every record was stored
+  (`storeFailures`). DNS-Subdomains keeps no mark, but looks at a name once per
+  session. Failures: `failed to store DNS records … failed=N stored=M`.
 
 **What remains:** the single writer is the throughput ceiling. During
 large owned fills writes can queue for minutes; a write that waits past
 the guard's 5 minutes still kills its batch (two seen on a 65k-address
 fill before pacing, 13.9). `context deadline exceeded` from DNS during a
-fill is a caller giving up on its write, not lost data in the batch sense,
-but the caller (e.g. DNS-Reverse creating a PTR alias) skips its work for
-that address this run.
+fill was a caller giving up on its write: the write itself completed, but
+the caller dropped the rest of the answer. Since PR #63 a caller waits up to
+2 minutes per record, so this means the database is badly behind.
 
 ## 13.7 BGP.Tools no-route answers and unrouted networks (PR #27)
 
@@ -2612,10 +2634,29 @@ checked every 64 addresses, and logs `owned-netblock fill paused` once per
 fill; its finish line carries `paused=N`. The dashboard's `waiting` column
 is the backlog's `queued` count, the same number the pacing reads.
 
+**One gate per session (PR #58).** All fills of a session wait at the same
+`fillGate`: it counts the backlog at most once per `fillPauseInterval` (2 s)
+and adds every batch it lets through to that count. Before, each fill counted
+for itself. With over 100 fills waiting, `Counts` (which holds the backlog's
+lock) ran without pause, `ClaimNext` and `Ack` hardly got their turn, and the
+engine used one core for nothing else. To recognize it: `go tool pprof` on
+`http://127.0.0.1:6060/debug/pprof/profile` (inside the engine's container)
+shows `waitForFillRoom` on top.
+
 On a repeat target the backlog is often full at the start for other
 reasons: **Known-FQDN** dispatches every name ever stored under each seed
 domain (no age limit), and their resolutions flood IPAddress. Fills then
 wait until that replay drains. That is expected.
+
+## 13.9a Storing organizations (`support/org/org.go`, PR #60)
+
+`CreateOrgAsset` looks for an existing organization and creates one when
+there is none. `lockOrg` keeps two tasks from creating the same one twice:
+256 fixed locks, chosen by the names and the registration number, always
+taken in ascending order. They are held until the name claims are stored, by
+which later tasks find the organization. To recognize a queue here: many
+goroutines in `CreateOrgAsset` waiting for a mutex in
+`/debug/pprof/goroutine?debug=1`.
 
 ## 13.10 Open items on 1.1
 

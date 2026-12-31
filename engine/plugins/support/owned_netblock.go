@@ -393,6 +393,43 @@ func fillOwnedNetblock(s et.Session, d et.Dispatcher, nbEnt *dbt.Entity, nb *oam
 		"cidr", pfx.String(), "created", created, "dispatched", dispatched, "skipped", skipped, "paused", paused)
 }
 
+// fillGate paces all owned-netblock fills of one session together. An
+// organization can own hundreds of netblocks, each filled by its own
+// goroutine, and every count of the backlog holds the lock that claiming and
+// finishing work need. With each fill counting for itself every two seconds,
+// a hundred fills kept that lock (and a CPU core) busy all the time and the
+// session finished a few dozen items per minute. Now one of them counts and
+// all use the result. Each batch let through is added to it, so fills that
+// waited together do not all start at once and overfill the backlog.
+type fillGate struct {
+	sync.Mutex
+	counted time.Time // when the backlog was last counted
+	pending int64     // the count, plus the addresses let through since
+}
+
+// fillGates holds the gate of every session with a fill, by session ID.
+var fillGates sync.Map
+
+// admit reports whether a fill may create its next ownedFillCheckEvery
+// addresses. It counts the backlog at most once per fillPauseInterval.
+func (g *fillGate) admit(b et.Backlog) bool {
+	g.Lock()
+	defer g.Unlock()
+
+	if g.counted.IsZero() || time.Since(g.counted) >= fillPauseInterval {
+		q, l, _, err := b.Counts(oam.IPAddress)
+		if err != nil {
+			return true
+		}
+		g.pending, g.counted = q+l, time.Now()
+	}
+	if g.pending >= ownedFillMaxBacklog {
+		return false
+	}
+	g.pending += ownedFillCheckEvery
+	return true
+}
+
 // waitForFillRoom waits while the session's IPAddress backlog (queued and
 // in progress) is at ownedFillMaxBacklog or more. It reports whether it
 // waited, and false for ok when the session ended while waiting.
@@ -401,17 +438,20 @@ func waitForFillRoom(s et.Session) (waited, ok bool) {
 	if b == nil {
 		return false, true
 	}
+	v, _ := fillGates.LoadOrStore(s.ID(), &fillGate{})
+	gate := v.(*fillGate)
 	for {
 		if s.Done() || s.Ctx().Err() != nil {
+			fillGates.Delete(s.ID())
 			return waited, false
 		}
-		q, l, _, err := b.Counts(oam.IPAddress)
-		if err != nil || q+l < ownedFillMaxBacklog {
+		if gate.admit(b) {
 			return waited, true
 		}
 		waited = true
 		select {
 		case <-s.Ctx().Done():
+			fillGates.Delete(s.ID())
 			return waited, false
 		case <-time.After(fillPauseInterval):
 		}

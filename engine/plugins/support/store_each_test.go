@@ -75,8 +75,8 @@ func TestStoreFQDNsEachNameHasItsOwnDeadline(t *testing.T) {
 		t.Fatalf("saw %d deadlines, want %d", len(db.left), len(names))
 	}
 	for i, left := range db.left {
-		if left < storeItemTimeout-2*time.Second {
-			t.Errorf("name %d: %v left before the deadline, want about %v", i, left, storeItemTimeout)
+		if left < StoreItemTimeout-2*time.Second {
+			t.Errorf("name %d: %v left before the deadline, want about %v", i, left, StoreItemTimeout)
 		}
 	}
 }

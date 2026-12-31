@@ -6,6 +6,9 @@ package sessions
 
 import (
 	"context"
+	"errors"
+	"math/rand/v2"
+	"strings"
 	"time"
 
 	"github.com/owasp-amass/asset-db/repository"
@@ -16,6 +19,46 @@ import (
 // detachedWriteTimeout bounds a write that its caller stopped waiting for.
 // It matches the limit asset-db's PostgreSQL writer puts on one batch.
 const detachedWriteTimeout = 5 * time.Minute
+
+// writeAttempts is how often a write is tried when the database rolled it
+// back for a reason that lies outside the write (see retryableWrite), and
+// writeRetryDelay the pause before the second attempt; it grows after that.
+const writeAttempts = 4
+
+var writeRetryDelay = 100 * time.Millisecond
+
+// retryableWrite reports whether a failed write can simply be sent again.
+// PostgreSQL ends one of two transactions that block each other (a deadlock,
+// 40P01) or conflict (40001); several enumerations writing the same assets
+// at once run into that. A connection that closes fails every write of its
+// batch. asset-db reports these errors without trying again, and the plugins
+// log them and move on, so the asset or relation was missing from the results.
+func retryableWrite(err error) bool {
+	var st interface{ SQLState() string }
+	if errors.As(err, &st) {
+		c := st.SQLState()
+		return c == "40P01" || c == "40001"
+	}
+	return err != nil && strings.Contains(err.Error(), "conn closed")
+}
+
+// writeWithRetry runs a write again while it fails with a retryable error.
+// This is safe because the writes are idempotent upserts.
+func writeWithRetry[T any](ctx context.Context, write func(context.Context) (T, error)) (T, error) {
+	for n := 1; ; n++ {
+		v, err := write(ctx)
+		if n == writeAttempts || !retryableWrite(err) {
+			return v, err
+		}
+		// a random part keeps the writes that met from meeting again
+		pause := time.Duration(n)*writeRetryDelay + rand.N(writeRetryDelay)
+		select {
+		case <-ctx.Done():
+			return v, err
+		case <-time.After(pause):
+		}
+	}
+}
 
 // writeGuard keeps a caller's context from cancelling a database write once
 // it has been submitted.
@@ -72,7 +115,7 @@ func detachedWrite[T any](ctx context.Context, write func(context.Context) (T, e
 	go func() {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedWriteTimeout)
 		defer cancel()
-		v, err := write(wctx)
+		v, err := writeWithRetry(wctx, write)
 		ch <- writeResult[T]{v: v, err: err}
 	}()
 

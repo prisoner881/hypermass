@@ -9,7 +9,6 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	et "github.com/owasp-amass/amass/v5/engine/types"
@@ -66,7 +65,7 @@ func (d *dnsPlugin) apexOf(name string) *dbt.Entity {
 }
 
 func (d *dnsApex) store(e *et.Event, name string, fqdn, apex *dbt.Entity) {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
 	defer cancel()
 
 	if _, err := e.Session.DB().CreateEdge(ctx, &dbt.Edge{

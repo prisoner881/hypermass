@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.4, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.5, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.5 | `hypermass-v1.2.5` on `hypermass-1.2` | 2026-12-30 | #53–#64 |
 | 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#52 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
@@ -32,7 +33,57 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## After 1.2.4 (not released)
+## Hypermass 1.2.5 (`hypermass-v1.2.5`, 2026-12-30)
+
+Many enumerations side by side: what slowed them down or lost results when
+30 of them shared one database. The annotated tag belongs on the merge
+commit of PR #64.
+
+**PR #64 (12-30) — release 1.2.5.** Brings in PRs #58 to #63 together, as
+the one build they were tested in, with this update of the documents.
+Merged branches are now deleted.
+
+**PR #58 (12-30) — owned-netblock fills share one backlog count.** An
+organization with many netblocks has one waiting fill for each. All of them
+counted the whole backlog every two seconds, and every count holds the lock
+that claiming and finishing work need. In five of 43 enumerations running at
+once this took 95 % of the engine's time (CPU profile): they finished 35 to
+80 items per minute where others of their size did about 300. The fills of a
+session now share one count per two seconds. They are also let through in
+batches that add up to the limit, instead of all together. Counting itself
+takes about 40 % less time, which `/backlog` and `/stats` benefit from too.
+**PR #59 (12-30) — BGP.Tools questions end with a line break.** The query
+ended in `end` without one. The service then waited five seconds for more
+before it answered: 5.3 s per lookup instead of 0.3 s, measured with the same
+addresses. Many enumerations behind one proxy had thousands of lookups in
+line, and nearly all of them passed the engine's 10-second limit.
+**PR #60 (12-30) — organizations are stored side by side.** One lock let an
+engine store a single organization at a time, and it was held during a walk
+through the asset graph. In three of 40 enumerations running at once, 80 to
+95 tasks were waiting for it. Now only tasks whose organization could be the
+same one (by name, legal name or registration number) wait for each other,
+and an organization that was already found needs no lock.
+**PR #61 (12-30) — writes the database rolled back are sent again.** When
+two enumerations update the same rows in a different order, PostgreSQL ends
+one of the two writes (a deadlock). About nine per minute were counted with
+25 to 27 enumerations running at once. Nothing tried again, so the asset or
+relation was missing from the results. Deadlocks, conflicts and closed
+connections are now retried up to three times, with a short, uneven pause.
+**PR #62 (12-30) — a busy engine no longer loses the start.** `enum` gave
+the engine 10 s to open a session and 4 s to accept each starting domain. A
+session that took longer ended with exit code 1; a domain that took longer
+was skipped. With `-silent` neither printed anything. The limits are now
+90 s and three attempts of 30 s, and these errors go to stderr always.
+
+**PR #63 (12-30) — every DNS record gets its own database deadline.** The DNS
+handlers stored a whole answer under one deadline (5 s for NS and MX, 10 s for
+CNAME and PTR, 30 s for addresses and TXT). While the database was busy the
+rest of the answer was dropped: `DNS … context deadline exceeded`, about 1,800
+times in 38 enumerations sharing one database. This is PR #25's fault, in the
+handlers it did not cover. Each record now has 2 minutes, as each name of a
+source does (was 15 s). A TXT, CNAME or address lookup is marked as done only
+when all its records are stored; TXT was marked before storing, so what was
+lost stayed lost for the TTL. Failures are logged once per answer, with counts.
 
 **PR #55 (12-29) — the session-end sweep asks from the scope's names.**
 The sweep's query read every name on each shared-hosting address, passed its

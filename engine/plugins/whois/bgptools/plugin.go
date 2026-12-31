@@ -191,7 +191,9 @@ func (bt *bgpTools) whois(ctx context.Context, ipstr string) (*bgpToolsRecord, e
 		_ = conn.SetDeadline(deadline)
 	}
 
-	n, err := io.WriteString(conn, fmt.Sprintf("begin\n%s\nend", ipstr))
+	// The line break after "end" matters: without it the service waits five
+	// seconds for more before it answers.
+	n, err := io.WriteString(conn, fmt.Sprintf("begin\n%s\nend\n", ipstr))
 	if err != nil || n == 0 {
 		return nil, fmt.Errorf("failed to send the request to the WHOIS server: %v", err)
 	}

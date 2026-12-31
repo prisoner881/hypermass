@@ -242,7 +242,7 @@ func (d *dnsPlugin) lookupWithinTTL(session et.Session, fent *dbt.Entity, atype 
 }
 
 func sweepCallback(e *et.Event, ip *oamnet.IPAddress, src *et.Source) {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), support.StoreItemTimeout)
 	defer cancel()
 
 	// ensure we do not work on an IP address that was processed previously
