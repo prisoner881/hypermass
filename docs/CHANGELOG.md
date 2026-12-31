@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.4, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.5, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.5 | `hypermass-v1.2.5` on `hypermass-1.2` | 2026-12-30 | #53–#64 |
 | 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#52 |
 | 1.2.3 | `hypermass-v1.2.3` on `hypermass-1.2` | 2026-12-29 | #44 |
 | 1.2.2 | `hypermass-v1.2.2` on `hypermass-1.2` | 2026-12-28 | #43 |
@@ -32,7 +33,15 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
-## After 1.2.4 (not released)
+## Hypermass 1.2.5 (`hypermass-v1.2.5`, 2026-12-30)
+
+Many enumerations side by side: what slowed them down or lost results when
+30 of them shared one database. The annotated tag belongs on the merge
+commit of PR #64.
+
+**PR #64 (12-30) — release 1.2.5.** Brings in PRs #58 to #63 together, as
+the one build they were tested in, with this update of the documents.
+Merged branches are now deleted.
 
 **PR #58 (12-30) — owned-netblock fills share one backlog count.** An
 organization with many netblocks has one waiting fill for each. All of them

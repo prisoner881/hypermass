@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.4`.
+`hypermass-v1.2.5`.
 
 ---
 
@@ -85,13 +85,10 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3` and `hypermass-v1.2.4`. |
-| `hypermass-1.2.4` | The domain RDAP/WHOIS fix (6.5), merged into `hypermass-1.2` by PR #45 (2026-12-29). The rest of 1.2.4 came in PRs #46 (6.5, 6.7), #47 (6.2), #49 (`x/net`), #50 (Go 1.26.12), #51 (`phonenumbers`) and #52 (4.6). |
-| `hypermass-1.2.3` | The crt.sh and CertSpotter fixes (6.2, 6.3), merged into `hypermass-1.2` by PR #44 (2026-12-29). |
-| `hypermass-1.2.2` | The SiteDossier, DNSHistory and DNSRepo changes (6.3), merged into `hypermass-1.2` by PR #43 (2026-12-28). |
-| `hypermass-1.2.1` | The Grep.App fix (6.3), merged into `hypermass-1.2` by PR #42 (2026-12-28). |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4` and `hypermass-v1.2.5`. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.5` | Release 1.2.5 tag, on the merge of PR #64 in `hypermass-1.2` (2026-12-30). |
 | `hypermass-v1.2.4` | Release 1.2.4 tag, on the merge of PR #48 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.3` | Release 1.2.3 tag, on the merge of PR #44 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.2` | Release 1.2.2 tag, on the merge of PR #43 in `hypermass-1.2` (2026-12-28). |
@@ -126,6 +123,9 @@ What each release added, in one line each (details in `CHANGELOG.md`):
   BGP.Tools follow `HTTPS_PROXY`; CertSpotter retries refused domains;
   security updates of Go (1.26.12), `x/net` (v0.65.0) and `phonenumbers`
   (v1.8.1); wappalyzergo 0.3.16.
+- **1.2.5 (Dec 30):** many enumerations side by side: faster owned-netblock
+  fills and BGP.Tools, organizations stored side by side, writes retried
+  after a deadlock, a patient start, a deadline per DNS record.
 
 ### 1.4 People and roles
 
