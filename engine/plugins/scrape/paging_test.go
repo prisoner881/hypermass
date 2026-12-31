@@ -6,6 +6,7 @@ package scrape
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -138,6 +139,46 @@ func TestSiteDossierStopsAtPageLimit(t *testing.T) {
 	}
 	if !marked(e, p.source) {
 		t.Error("not marked at the page limit: every session would fetch the same pages again")
+	}
+}
+
+// A company with many domains must not wait for this one source: after
+// siteDossierMaxFailures failures in a row, or siteDossierBudget, the rest
+// is skipped, stays unmarked, and an answer in between starts the count again.
+func TestSiteDossierGivesUp(t *testing.T) {
+	const base = "/parentdomain/example.com"
+	failing := &siteTransport{fallback: fakeResp{503, "busy"}}
+	p := newTestSiteDossier()
+	e := newSiteTestEvent(t, failing)
+	for range 10 {
+		if err := p.check(e); err != nil {
+			t.Fatalf("check returned an error: %v", err)
+		}
+	}
+	if len(failing.paths) != siteDossierMaxFailures {
+		t.Errorf("asked %d times, want %d", len(failing.paths), siteDossierMaxFailures)
+	}
+	if marked(e, p.source) {
+		t.Error("a skipped domain was marked: no later session would ask for it")
+	}
+
+	// another session has its own count
+	other := newSiteTestEvent(t, &siteTransport{pages: map[string]fakeResp{base: sdPage("a.example.com", 0)}})
+	if err := p.check(other); err != nil || !stored(t, other, "a.example.com") {
+		t.Errorf("another session was not served: %v", err)
+	}
+
+	s, now := newSiteTestEvent(t, failing).Session, time.Now()
+	fail := errors.New("no answer")
+	p.mayAsk(s, now)
+	p.asked(s, fail)
+	p.asked(s, nil)
+	p.asked(s, fail)
+	if !p.mayAsk(s, now.Add(siteDossierBudget-time.Second)) {
+		t.Error("gave up although the failures were not in a row and time was left")
+	}
+	if p.mayAsk(s, now.Add(siteDossierBudget)) {
+		t.Error("went on after the time was used up")
 	}
 }
 
