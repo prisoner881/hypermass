@@ -972,6 +972,16 @@ FQDN pipeline, position 37, `HasSLDInScope`-gated.
 - **Cost:** at least one minute per scope domain per session (outside the
   TTL), during which that domain's HTTP probing waits. Discovered names
   are not affected (6.5).
+- **Limit per session (1.2.6):** the session stops asking 10 minutes
+  after its first lookup (`siteDossierBudget`), or after two lookups in a
+  row without an answer (`siteDossierMaxFailures`). The other scope domains
+  pass at once and stay unmarked, so a later session asks for them; one log
+  line says so. A domain already being fetched is finished, up to its 10
+  pages. Several engines behind one proxy share the site's delay: with 15
+  of them a request waits far longer than the 2-minute timeout, every
+  lookup fails, and before the limit a scan with 50 domains sat almost idle
+  for hours while it held a slot. The use is counted per session ID and
+  forgotten when the session ends. Test: `TestSiteDossierGivesUp`.
 
 ## 4.15 `scrape/dnshistory.go` (closed site, 1.2.2)
 
@@ -2214,7 +2224,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.5`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.6`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2238,6 +2248,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   `phonenumbers` v1.8.1 and wappalyzergo v0.3.16 (4.3). Tag: `hypermass-v1.2.4`.
 - **Hypermass 1.2.5** is `hypermass-1.2` after PR #64 (2026-12-30): PRs
   #58 to #63, for many enumerations side by side. Tag: `hypermass-v1.2.5`.
+- **Hypermass 1.2.6** is `hypermass-1.2` after PR #66 (2026-12-31): the limit
+  on SiteDossier per session (4.14). Tag: `hypermass-v1.2.6`.
 
 ---
 

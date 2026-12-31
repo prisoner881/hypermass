@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.5`.
+`hypermass-v1.2.6`.
 
 ---
 
@@ -85,9 +85,10 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4` and `hypermass-v1.2.5`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4`, `hypermass-v1.2.5` and `hypermass-v1.2.6`. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.6` | Release 1.2.6 tag, on the merge of PR #66 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.5` | Release 1.2.5 tag, on the merge of PR #64 in `hypermass-1.2` (2026-12-30). |
 | `hypermass-v1.2.4` | Release 1.2.4 tag, on the merge of PR #48 in `hypermass-1.2` (2026-12-29). |
 | `hypermass-v1.2.3` | Release 1.2.3 tag, on the merge of PR #44 in `hypermass-1.2` (2026-12-29). |
@@ -126,6 +127,7 @@ What each release added, in one line each (details in `CHANGELOG.md`):
 - **1.2.5 (Dec 30):** many enumerations side by side: faster owned-netblock
   fills and BGP.Tools, organizations stored side by side, writes retried
   after a deadlock, a patient start, a deadline per DNS record.
+- **1.2.6 (Dec 31):** SiteDossier no longer holds up a whole scan.
 
 ### 1.4 People and roles
 
@@ -670,6 +672,9 @@ and passive DNS find names no other source has.
   design:** a session needs at least one minute per scope domain, and a
   domain's HTTP probing (position 41) waits for it. An unknown domain
   (404) is an answer; other failures are unmarked.
+  **Limit (1.2.6):** a session stops asking after 10 minutes, or after
+  two lookups in a row without an answer; the remaining domains stay
+  unmarked for a later session.
 - **DNSHistory** (1.2.2): the site is closed and redirects every page to
   its home page, which is a failure, not "no results". It stays loaded, so
   it works again if the site returns.

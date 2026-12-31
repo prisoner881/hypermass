@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/owasp-amass/amass/v5/config"
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
 	"github.com/owasp-amass/amass/v5/engine/sessions/scope"
@@ -63,12 +64,14 @@ func (noopSem) Cap() int   { return 1 }
 
 type markTestSession struct {
 	et.Session
+	id      uuid.UUID
 	db      repository.Repository
 	cfg     *config.Config
 	scope   et.Scope
 	clients *et.SessionHTTPClients
 }
 
+func (s *markTestSession) ID() uuid.UUID                   { return s.id }
 func (s *markTestSession) Ctx() context.Context            { return context.Background() }
 func (s *markTestSession) Log() *slog.Logger               { return discardLog() }
 func (s *markTestSession) NetSem() et.SessionSemaphone     { return noopSem{} }
@@ -102,6 +105,7 @@ func newMarkTestEvent(t *testing.T, resps ...fakeResp) (*et.Event, *fakeTranspor
 
 	ft := &fakeTransport{resps: resps}
 	s := &markTestSession{
+		id:      uuid.New(),
 		db:      db,
 		cfg:     cfg,
 		clients: &et.SessionHTTPClients{General: &http.Client{Transport: ft}},
