@@ -35,6 +35,14 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ## Unreleased
 
+**SiteDossier no longer holds up a whole scan (12-31).** The site asks for
+a minute between requests, and every domain of a company waited for its
+turn. With several engines behind one caching proxy the turn never came
+within the two-minute timeout, so scans that were otherwise finished sat
+almost idle for hours. A session now stops asking after 10 minutes, or
+after two lookups in a row without an answer. The remaining domains are
+skipped and not marked, so a later session asks for them (MAINTAINERS 4.14).
+
 **`ips_by_domains` answers for large companies (12-30, SQL only, no engine
 change).** The function found a company's addresses in about a second, then
 fetched them one by one. A company that owns a /16 has 70,000, and each

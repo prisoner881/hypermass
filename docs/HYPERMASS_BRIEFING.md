@@ -670,6 +670,9 @@ and passive DNS find names no other source has.
   design:** a session needs at least one minute per scope domain, and a
   domain's HTTP probing (position 41) waits for it. An unknown domain
   (404) is an answer; other failures are unmarked.
+  **Limit (after 1.2.5):** a session stops asking after 10 minutes, or after
+  two lookups in a row without an answer; the remaining domains stay
+  unmarked for a later session.
 - **DNSHistory** (1.2.2): the site is closed and redirects every page to
   its home page, which is a failure, not "no results". It stays loaded, so
   it works again if the site returns.

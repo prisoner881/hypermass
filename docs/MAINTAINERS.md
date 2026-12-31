@@ -972,6 +972,16 @@ FQDN pipeline, position 37, `HasSLDInScope`-gated.
 - **Cost:** at least one minute per scope domain per session (outside the
   TTL), during which that domain's HTTP probing waits. Discovered names
   are not affected (6.5).
+- **Limit per session (after 1.2.5):** the session stops asking 10 minutes
+  after its first lookup (`siteDossierBudget`), or after two lookups in a
+  row without an answer (`siteDossierMaxFailures`). The other scope domains
+  pass at once and stay unmarked, so a later session asks for them; one log
+  line says so. A domain already being fetched is finished, up to its 10
+  pages. Several engines behind one proxy share the site's delay: with 15
+  of them a request waits far longer than the 2-minute timeout, every
+  lookup fails, and before the limit a scan with 50 domains sat almost idle
+  for hours while it held a slot. The use is counted per session ID and
+  forgotten when the session ends. Test: `TestSiteDossierGivesUp`.
 
 ## 4.15 `scrape/dnshistory.go` (closed site, 1.2.2)
 
