@@ -136,6 +136,10 @@ STABLE
 PARALLEL SAFE
 SET jit = off
 SET work_mem = '256MB'
+-- Plan with the real list of addresses, and read them in batches: with index scans
+-- on, the planner fetches every address on its own and waits for the disk each time.
+SET plan_cache_mode = force_custom_plan
+SET enable_indexscan = off
 AS $fn$
 DECLARE
     v_doms     text[];
@@ -150,6 +154,10 @@ DECLARE
     r_basic    smallint;
     r_simple   smallint;
     r_port     smallint;
+    v_hit      bigint[];
+    v_reason   text[];
+    v_ev       text[];
+    v_ids      bigint[];
 BEGIN
     -- Normalize the input: lowercase, trim, drop a trailing dot, de-duplicate.
     SELECT array_agg(DISTINCT d) INTO v_doms
@@ -175,7 +183,8 @@ BEGIN
     SELECT id INTO r_simple   FROM public.edge_type_lu   WHERE name = 'simplerelation';
     SELECT id INTO r_port     FROM public.edge_type_lu   WHERE name = 'portrelation';
 
-    RETURN QUERY
+    -- Step 1: which entities, and why. Kept in arrays, because step 2 must be planned
+    -- with the real number of addresses.
     WITH RECURSIVE
     -- In-domain FQDNs and their entity ids.
     seed AS MATERIALIZED (
@@ -427,27 +436,40 @@ BEGIN
         UNION ALL SELECT ip_entity, 'cert', seed_name FROM cert
         UNION ALL SELECT ip_entity, 'owned_netblock', ev FROM owned
         UNION ALL SELECT ip_entity, 'neighbor', ev FROM neighbor
-    ),
+    )
 
-    per_ip AS (
+    SELECT array_agg(h.ip_entity), array_agg(h.reason), array_agg(h.ev)
+    INTO v_hit, v_reason, v_ev
+    FROM hits h;
+
+    IF v_hit IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT array_agg(DISTINCT u) INTO v_ids FROM unnest(v_hit) AS u;
+
+    -- Step 2: the addresses themselves, all in one read. An owned /16 has 65,000 of
+    -- them; fetched one by one, each waits for the disk (minutes), while one bitmap
+    -- scan over the whole list reads many pages at once. entity.natural_key is the
+    -- address, so public.ipaddress need not be read as well.
+    RETURN QUERY
+    WITH per_ip AS MATERIALIZED (
         SELECT h.ip_entity,
                array_agg(DISTINCT h.reason ORDER BY h.reason) AS reasons,
                array_agg(DISTINCT h.ev ORDER BY h.ev) AS evidence
-        FROM hits h
+        FROM unnest(v_hit, v_reason, v_ev) AS h(ip_entity, reason, ev)
         GROUP BY h.ip_entity
-    )
-
-    SELECT a.ip_address, p.reasons, p.evidence
-    FROM per_ip p
-    CROSS JOIN LATERAL (
-        SELECT ipt.ip_address
+    ),
+    addr AS MATERIALIZED (
+        SELECT e.entity_id, e.natural_key::text::inet AS ip
         FROM public.entity e
-        JOIN public.ipaddress ipt ON ipt.id = e.row_id
-        WHERE e.entity_id = p.ip_entity
+        WHERE e.entity_id = ANY (v_ids)
           AND e.etype_id = t_ip
-        OFFSET 0
-    ) a
-    ORDER BY a.ip_address;
+    )
+    SELECT a.ip, p.reasons, p.evidence
+    FROM per_ip p
+    JOIN addr a ON a.entity_id = p.ip_entity
+    ORDER BY a.ip;
 END
 $fn$;
 

@@ -33,6 +33,17 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 ---
 
+## Unreleased
+
+**`ips_by_domains` answers for large companies (12-30, SQL only, no engine
+change).** The function found a company's addresses in about a second, then
+fetched them one by one. A company that owns a /16 has 70,000, and each
+fetch waited for the disk (about 10 ms), so the call ran for many minutes.
+The addresses are now read in one batch with bitmap scans, from
+`entity.natural_key`, without reading `ipaddress`. Same rows on every
+company compared, the largest with 72,639; that one went from more than 100
+seconds to 2. Apply with `docs/hypermass_functions.sql`.
+
 ## Hypermass 1.2.5 (`hypermass-v1.2.5`, 2026-12-30)
 
 Many enumerations side by side: what slowed them down or lost results when

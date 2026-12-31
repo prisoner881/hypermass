@@ -1351,7 +1351,9 @@ time repeatedly before it existed.
     `LIKE`, so `_` in a domain acts as a wildcard);
   - `ips_by_domains(domains, since, include_neighbors, max_cname_depth)`:
     one row per IP with reasons and evidence (`forward_dns`, `ptr`, `cert`,
-    `owned_netblock`, optional `neighbor`);
+    `owned_netblock`, optional `neighbor`). It turns index scans off for
+    itself on purpose: owned netblocks give tens of thousands of addresses,
+    and only bitmap scans read them from disk in batches;
   - `tplinks_by_domain`: third-party registered domains reached by
     NS/CNAME/MX/SRV records or page links, with evidence (needs
     `public.public_suffix_list`);
