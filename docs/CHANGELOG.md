@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.8, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.9, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.9 | `hypermass-v1.2.9` on `hypermass-1.2` | 2027-01-01 | #69 |
 | 1.2.8 | `hypermass-v1.2.8` on `hypermass-1.2` | 2026-12-31 | #68 |
 | 1.2.7 | `hypermass-v1.2.7` on `hypermass-1.2` | 2026-12-31 | #67 |
 | 1.2.6 | `hypermass-v1.2.6` on `hypermass-1.2` | 2026-12-31 | #65–#66 |
@@ -33,6 +34,25 @@ this file. It is rebuilt from the Git history and the pull requests:
 | 1.1 | `hypermass-1.1` (never tagged; shipped in 1.2) | 2026-10-15 → 11-05 | #11–#32 |
 | 1.0 | `hypermass-v1.0.0` = `5041be70` on `service-detection` | 2026-09-24 → 10-14 | #1–#10 |
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
+
+---
+
+## Hypermass 1.2.9 (`hypermass-v1.2.9`, 2027-01-01)
+
+The annotated tag belongs on the merge commit of PR #69.
+
+**PR #69 (01-01) — a scan adds domains to its scope on strong evidence only.**
+With a domain registrar as the target, the scope grew by its customers'
+domains, and the scan enumerated them all. Contacts of every kind were
+followed from an organization in scope, the registrar's included. Other
+targets took in unrelated companies through a registrar that registers
+domains in its own name for customers, or through a shared address.
+- **Only the registrant counts**, no longer the registrar, administrative,
+  technical or billing contact.
+- **A registrar standing in as the registrant**, or a privacy or trustee
+  service, is no evidence, and neither is its name in scope.
+- **A shared street address** no longer adds a domain or an organization.
+  Netblocks and autonomous systems are treated as before.
 
 ---
 

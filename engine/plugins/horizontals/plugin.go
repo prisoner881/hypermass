@@ -566,14 +566,35 @@ func associationDistance(sess et.Session, assoc *et.Association) int {
 	return support.RecordScopeAddition(sess, assoc.Submission.Asset, from)
 }
 
+// registrantLabels are the contacts that say who holds what is registered or
+// certified. The others (registrar, administrative, technical and billing
+// contacts, a certificate's issuer) name whoever provides a service: every
+// domain sold by a registrar carries that registrar's contact.
+var registrantLabels = []string{"registrant_contact", "registrant", "subject_contact"}
+
 // expandFromContactRecord adds to scope what a contact record using the
 // in-scope location or organization from leads to: the record's other
 // organizations and locations, and the domain, netblock, autonomous system
-// or certificate domain it is a contact for. Registrations naming another
-// organization, and merged certificates, are declined.
+// or certificate domain it is the registrant of. Registrations naming
+// another organization, and merged certificates, are declined. A location
+// leads to netblocks and autonomous systems only: unrelated companies share
+// buildings, agents and mailboxes, so a street address does not make an
+// organization or a domain the target's.
 func (h *horizPlugin) expandFromContactRecord(sess et.Session, cr, from *dbt.Entity, via string, since time.Time) {
+	_, byAddress := from.Asset.(*oamcon.Location)
+
+	ctx, cancel := context.WithTimeout(sess.Ctx(), time.Minute)
+	defer cancel()
+
+	// if the contact record belongs to a registration record or TLS certificate, add to the scope
+	edges, err := sess.DB().IncomingEdges(ctx, cr, since, registrantLabels...)
+	if err != nil || len(edges) == 0 {
+		return
+	}
+
 	// add the contact record orgs and locations to the scope
-	if orgs, locs := h.lookupContactRecordOrgsAndLocations(sess, cr); len(orgs) > 0 || len(locs) > 0 {
+	if !byAddress {
+		orgs, locs := h.lookupContactRecordOrgsAndLocations(sess, cr)
 		for _, o := range orgs {
 			h.enqueueIfOutOfScope(sess, o, from, via)
 		}
@@ -582,14 +603,6 @@ func (h *horizPlugin) expandFromContactRecord(sess et.Session, cr, from *dbt.Ent
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(sess.Ctx(), time.Minute)
-	defer cancel()
-
-	// if the contact record belongs to a registration record or TLS certificate, add to the scope
-	edges, err := sess.DB().IncomingEdges(ctx, cr, since)
-	if err != nil {
-		return
-	}
 	for _, edge := range edges {
 		rec, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID)
 		if err != nil {
@@ -608,6 +621,9 @@ func (h *horizPlugin) expandFromContactRecord(sess et.Session, cr, from *dbt.Ent
 				}
 			}
 		case *oamreg.DomainRecord:
+			if byAddress || support.DeclineRegistrarAsRegistrant(sess, rec, h.name) {
+				continue
+			}
 			if fqdn, err := h.getRegisteredDomainEntity(sess, rec); err == nil && fqdn != nil {
 				h.enqueueIfOutOfScope(sess, fqdn, from, via)
 			}
@@ -630,7 +646,7 @@ func (h *horizPlugin) expandFromContactRecord(sess et.Session, cr, from *dbt.Ent
 				h.enqueueIfOutOfScope(sess, nb, from, via)
 			}
 		case *oamcert.TLSCertificate:
-			if !support.DeclineMergedCertificate(sess, rec, h.name) {
+			if !byAddress && !support.DeclineMergedCertificate(sess, rec, h.name) {
 				h.enqueueCertificateDomain(sess, rec, from, via)
 			}
 		}

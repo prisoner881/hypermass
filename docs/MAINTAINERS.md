@@ -2283,6 +2283,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   plugins' tests with `-race`. Tag: `hypermass-v1.2.7`.
 - **Hypermass 1.2.8** is `hypermass-1.2` after PR #68 (2026-12-31): organizations
   are matched by identity, not by alike names (4.18). Tag: `hypermass-v1.2.8`.
+- **Hypermass 1.2.9** is `hypermass-1.2` after PR #69 (2027-01-01): a domain joins
+  the scope only through its registrant (13.4.6). Tag: `hypermass-v1.2.9`.
 
 ---
 
@@ -2382,10 +2384,10 @@ This was most of the 1.1 work. Read it before touching `horizontals/`,
 | Path | Where | What it admits |
 |---|---|---|
 | Seeds | config `scope.domains`, `cidrs`, `asns`, `ips` | distance 0 |
-| Registration records | `horizontals/reg_records.go` (`DomainRecord`, `IPNetRecord`, `AutnumRecord`) | a record whose registrant organization or address is in scope admits what it registers and expands the registrant |
-| Organization / Location walk | `horizontals/org.go`, `location.go` → `expandFromContactRecord` | from an in-scope org or address, every contact record using it, and what those records register |
+| Registration records | `horizontals/reg_records.go` (`DomainRecord`, `IPNetRecord`, `AutnumRecord`) | a record whose registrant organization is in scope admits what it registers and expands the registrant; for netblocks and ASes, not for domains, the registrant's address counts too (13.4.6, "Domains") |
+| Organization / Location walk | `horizontals/org.go`, `location.go` → `expandFromContactRecord` | from an in-scope org, every contact record using it **as the registrant**, and what those records register; from an in-scope address, netblocks and ASes only |
 | TLS certificates | `horizontals/tls_cert.go`; `scope.Add(TLSCertificate)` adds the CN's registered domain | |
-| Association | `sessions/scope/assoc.go` (`IsAssociated`) | domain/org/address linked to in-scope evidence |
+| Association | `sessions/scope/assoc.go` (`IsAssociated`) | domain/org/address linked to in-scope evidence; an address is no evidence for a domain or an org |
 | Netblock ownership | `support.AdmitOwnedNetblock` (RDAP contact email on a seed domain), plus session-end `FinishOwnedNetblockFills` | any size |
 | ASN fan-out | `horizontals.addASNetblocksToScope` | small (≤ /20) announced IPv4 blocks of an in-scope ASN |
 | Provenance IPs | `dns/ip.go` | the single IP an in-scope name resolves to (6.3) |
@@ -2521,6 +2523,29 @@ handlers, or by scope association (through `scope.SkipAssociationEvidence`,
 a hook support registers because `scope` cannot import `support`).
 Certificate contact records are keyed by issuer and subject as well as
 serial.
+
+**Domains: only the registrant counts (PR #69, 1.2.9).** Finding an
+organization's domains is the job of a separate tool run before a scan.
+Horizontals may still add one, on strong evidence only, because every
+domain wrongly in scope is enumerated and scanned. Of 915 domains that 44
+of 616 scans had added, 67 were later judged to be the target's.
+- `expandFromContactRecord` followed every edge into a contact record. It
+  now follows `registrantLabels` only (`registrant_contact`, `registrant`,
+  `subject_contact`). Registrar, administrative, technical and billing
+  contacts name a service provider: with a registrar as the target, every
+  domain it had sold to anyone entered scope.
+- `support.DeclineRegistrarAsRegistrant` (`VetoRegistrarProxy`): the
+  registrant and the registrar contact of a `DomainRecord` begin with the
+  same word, so the registrar stands in for a customer it does not name.
+  Such a record neither admits its domain nor expands its registrant, and
+  is no evidence for association. A registrar's own domains look the same
+  and have to be seeds. Registries that publish no registrar contact, and
+  services under another name, are covered by the short list `standIns`
+  (`support/role_names.go`, `IsRegistrationStandIn`): such an organization
+  is skipped like a role name.
+- **A street address** adds no domain and no organization.
+Tests: `horizontals/conservative_scope_test.go`, every case through all
+four ways in (organization, location, record, FQDN).
 
 ### 13.4.7 Per-IP RDAP (Phase 1)
 

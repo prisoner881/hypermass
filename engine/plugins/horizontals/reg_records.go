@@ -135,14 +135,21 @@ func (h *horRegRec) processAutnumRecord(e *et.Event, orgs []*dbt.Entity, locs []
 	h.expand(e.Session, match, "registrant match", orgs, locs)
 }
 
+// processDomainRecord expands on the registrant's organization only. A
+// registrant that is the registrar's own stand-in names nobody, and a shared
+// street address does not make a domain the target's.
 func (h *horRegRec) processDomainRecord(e *et.Event, orgs []*dbt.Entity, locs []*dbt.Entity) {
+	if support.DeclineRegistrarAsRegistrant(e.Session, e.Entity, h.plugin.name) {
+		return
+	}
+
 	// check if the domain record / registered domain name is in scope
 	if h.plugin.isEntityInScope(e.Session, e.Entity) {
 		h.expand(e.Session, e.Entity, "registration record", orgs, locs)
 		return
 	}
 
-	match := h.firstInScope(e.Session, orgs, locs)
+	match := h.firstInScope(e.Session, orgs, nil)
 	if match == nil {
 		return
 	}
