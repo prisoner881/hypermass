@@ -222,6 +222,9 @@ func X509ToOAMTLSCertificate(cert *x509.Certificate) *oamcert.TLSCertificate {
 		return nil
 	}
 
+	// The key identifiers are raw bytes (usually a SHA-1). As a string they are not
+	// valid UTF-8, and Postgres refuses the whole certificate when one of the bytes is
+	// zero ("\u0000 cannot be converted to text"): about one certificate in seven.
 	c := &oamcert.TLSCertificate{
 		Version:               strconv.Itoa(cert.Version),
 		SerialNumber:          cert.SerialNumber.String(),
@@ -233,8 +236,8 @@ func X509ToOAMTLSCertificate(cert *x509.Certificate) *oamcert.TLSCertificate {
 		PublicKeyAlgorithm:    cert.PublicKeyAlgorithm.String(),
 		IsCA:                  cert.IsCA,
 		CRLDistributionPoints: cert.CRLDistributionPoints,
-		SubjectKeyID:          string(cert.SubjectKeyId),
-		AuthorityKeyID:        string(cert.AuthorityKeyId),
+		SubjectKeyID:          hex.EncodeToString(cert.SubjectKeyId),
+		AuthorityKeyID:        hex.EncodeToString(cert.AuthorityKeyId),
 	}
 
 	if cert.KeyUsage&x509.KeyUsageDigitalSignature > 0 {
