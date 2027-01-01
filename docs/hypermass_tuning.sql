@@ -287,9 +287,12 @@ ALTER TABLE public.entity_tag SET (autovacuum_vacuum_scale_factor = 0.02);
 ALTER TABLE public.fqdn       SET (autovacuum_vacuum_scale_factor = 0.02);
 ALTER TABLE public.ipaddress  SET (autovacuum_vacuum_scale_factor = 0.02);
 
--- Server settings that belong to it, for whoever runs the server (both need a
+-- Server settings that belong to it, for whoever runs the server (all need a
 -- restart of PostgreSQL):
 --   wal_buffers = 64MB
+--   multixact_offset_buffers = 32MB and multixact_member_buffers = 64MB
+--   (PostgreSQL 17 and later; the defaults of 128 and 256 kB were read past
+--   about 31,000 times a second with 26 scans: SELECT * FROM pg_stat_slru)
 --   huge_pages = try, with enough huge pages reserved on the host:
 --   vm.nr_hugepages >= "SHOW shared_memory_size_in_huge_pages"
 
