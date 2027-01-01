@@ -535,6 +535,7 @@ briefing §12.
 | Engine API | `docs/engine_api.md` |
 | Proxy setup | `docs/active_proxy_egress.md` |
 | Reporting SQL | `docs/hypermass_functions.sql` (briefing §10.8) |
+| Database tuning | `docs/hypermass_tuning.sql`: every change to asset-db's functions and indexes goes in here, in the same commit |
 | Compare a branch | `https://github.com/prisoner881/hypermass/compare/hypermass-1.2...<branch>?expand=1` |
 
 ---

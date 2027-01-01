@@ -37,6 +37,7 @@ Companion documents in `docs/`:
 | `engine_api.md` | The engine REST API for orchestrator authors |
 | `active_proxy_egress.md` | Operator guide to active-egress proxying |
 | `hypermass_functions.sql` | The reporting SQL functions (section 10.8) |
+| `hypermass_tuning.sql` | Speed changes to asset-db's own functions and indexes; apply once to every new assetdb after an engine's first start (section 10.8) |
 
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
