@@ -12,9 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/adrg/strutil"
-	"github.com/adrg/strutil/metrics"
-	"github.com/caffix/stringset"
 	et "github.com/owasp-amass/amass/v5/engine/types"
 	dbt "github.com/owasp-amass/asset-db/types"
 	oam "github.com/owasp-amass/open-asset-model"
@@ -80,77 +77,35 @@ func ExtractBrandName(name string) string {
 	return strings.TrimSpace(matches[1])
 }
 
-// NameMatch checks if the provided organization entity matches any of the given names.
+// NameMatch checks if the provided organization entity has any of the given
+// names. The first list holds those that are equal, and the second those that
+// differ in the legal form, punctuation or accents only (see SameName).
 func NameMatch(sess et.Session, orgent *dbt.Entity, names []string) ([]string, []string, bool) {
-	var found bool
 	var exact, partial []string
 
-	if orgent == nil || len(names) == 0 {
-		return exact, partial, found
+	id := LoadIdentity(sess, orgent)
+	if id == nil {
+		return exact, partial, false
 	}
 
-	o, ok := orgent.Asset.(*org.Organization)
-	if !ok {
-		return exact, partial, found
-	}
-
-	set := stringset.New()
-	defer set.Close()
-
-	if o.Name != "" {
-		set.Insert(o.Name)
-	}
-	if o.LegalName != "" {
-		set.Insert(o.LegalName)
-	}
-
-	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
-	defer cancel()
-
-	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil && len(edges) > 0 {
-		seconds := 10 * len(edges)
-		ctx, cancel := context.WithTimeout(sess.Ctx(), time.Duration(seconds)*time.Second)
-		defer cancel()
-
-		for _, edge := range edges {
-			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*general.Identifier); ok &&
-					(id.Type == general.OrganizationName || id.Type == general.LegalName) {
-					set.Insert(id.ID)
-				}
-			}
+	for _, name := range names {
+		if name == "" {
+			continue
 		}
-	}
-
-	swg := metrics.NewSmithWatermanGotoh()
-	swg.CaseSensitive = false
-	swg.GapPenalty = -0.1
-	swg.Substitution = metrics.MatchMismatch{
-		Match:    1,
-		Mismatch: -0.5,
-	}
-
-	for _, orgname := range set.Slice() {
-		var remaining []string
-
-		for _, name := range names {
-			if strings.EqualFold(orgname, name) {
-				found = true
-				exact = append(exact, name)
-			} else {
-				remaining = append(remaining, name)
-			}
+		known := id.trustedNames()
+		if hasFold(known, name) {
+			exact = append(exact, name)
+			continue
 		}
-
-		for _, name := range remaining {
-			if score := strutil.Similarity(orgname, name, swg); score >= 0.85 {
-				found = true
+		for _, have := range known {
+			if SameName(have, name) {
 				partial = append(partial, name)
+				break
 			}
 		}
 	}
 
-	return exact, partial, found
+	return exact, partial, len(exact)+len(partial) > 0
 }
 
 func orgsWithSameNames(sess et.Session, names []string) ([]*dbt.Entity, error) {

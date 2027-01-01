@@ -47,7 +47,9 @@ func CreateOrgNameClaim(sess et.Session, orgent *dbt.Entity, name string, src *e
 	return ident, nil
 }
 
-func FindOrgByNameClaim(sess et.Session, name string, src *et.Source) (*dbt.Entity, error) {
+// FindOrgByNameClaim returns the first organization with the name that is
+// accepted. Several can hold a name, and the first may be the wrong one.
+func FindOrgByNameClaim(sess et.Session, name string, src *et.Source, accept func(*dbt.Entity) bool) (*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
 	defer cancel()
 
@@ -66,7 +68,7 @@ func FindOrgByNameClaim(sess et.Session, name string, src *et.Source) (*dbt.Enti
 				continue
 			}
 			if o, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && o != nil {
-				if _, valid := o.Asset.(*oamorg.Organization); valid {
+				if _, valid := o.Asset.(*oamorg.Organization); valid && accept(o) {
 					return o, nil
 				}
 			}
@@ -106,7 +108,7 @@ func CreateOrgLegalNameClaim(sess et.Session, orgent *dbt.Entity, name string, s
 	return ident, nil
 }
 
-func FindOrgByLegalNameClaim(sess et.Session, name string, src *et.Source) (*dbt.Entity, error) {
+func FindOrgByLegalNameClaim(sess et.Session, name string, src *et.Source, accept func(*dbt.Entity) bool) (*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
 	defer cancel()
 
@@ -125,7 +127,7 @@ func FindOrgByLegalNameClaim(sess et.Session, name string, src *et.Source) (*dbt
 				continue
 			}
 			if o, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && o != nil {
-				if _, valid := o.Asset.(*oamorg.Organization); valid {
+				if _, valid := o.Asset.(*oamorg.Organization); valid && accept(o) {
 					return o, nil
 				}
 			}
@@ -149,16 +151,17 @@ func CreateOrgJurisdictionClaim(sess et.Session, orgent *dbt.Entity, jurisdictio
 	return fmt.Errorf("failed to create the jurisdiction claim %s for organization %s", jurisdiction, orgent.Asset.Key())
 }
 
-func FindOrgByNormNameAndJurisdictionClaim(sess et.Session, norm, jurisdiction string) (*dbt.Entity, error) {
-	var country string
-	if parts := strings.Split(jurisdiction, "-"); len(parts) == 2 {
-		country = parts[0]
-	}
+// country returns the country of a jurisdiction such as "US-DE".
+func country(jurisdiction string) string {
+	c, _, _ := strings.Cut(jurisdiction, "-")
+	return strings.ToUpper(c)
+}
 
+func FindOrgByNormNameAndJurisdictionClaim(sess et.Session, norm, jurisdiction string, accept func(*dbt.Entity) bool) (*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
 	defer cancel()
 
-	orgents, err := sess.DB().FindEntitiesByContent(ctx, oam.Organization, time.Time{}, 1, dbt.ContentFilters{
+	orgents, err := sess.DB().FindEntitiesByContent(ctx, oam.Organization, time.Time{}, ancestorMaxOrgs, dbt.ContentFilters{
 		"name": norm,
 	})
 	if err != nil || len(orgents) == 0 {
@@ -180,15 +183,8 @@ func FindOrgByNormNameAndJurisdictionClaim(sess et.Session, norm, jurisdiction s
 			if !valid {
 				continue
 			}
-			jv := jc.PropertyValue
-
-			if strings.EqualFold(jurisdiction, jv) {
-				return orgent, nil
-			} else if country != "" && strings.EqualFold(country, jv) {
-				return orgent, nil
-			} else if parts := strings.Split(jv, "-"); len(parts) == 2 && strings.EqualFold(jurisdiction, parts[0]) {
-				return orgent, nil
-			} else if len(parts) == 2 && strings.EqualFold(country, parts[0]) {
+			// the name is the same, so the country is enough
+			if country(jurisdiction) == country(jc.PropertyValue) && accept(orgent) {
 				return orgent, nil
 			}
 		}
@@ -227,12 +223,7 @@ func CreateOrgRegistrationIDClaim(sess et.Session, orgent *dbt.Entity, regID str
 	return ident, nil
 }
 
-func FindOrgByJurisdictionAndRegistrationIDClaim(sess et.Session, jurisdiction, regID string) (*dbt.Entity, error) {
-	var country string
-	if parts := strings.Split(jurisdiction, "-"); len(parts) == 2 {
-		country = parts[0]
-	}
-
+func FindOrgByJurisdictionAndRegistrationIDClaim(sess et.Session, jurisdiction, regID string, accept, sameName func(*dbt.Entity) bool) (*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), time.Minute)
 	defer cancel()
 
@@ -262,15 +253,13 @@ func FindOrgByJurisdictionAndRegistrationIDClaim(sess et.Session, jurisdiction, 
 					if !valid {
 						continue
 					}
-					jv := jc.PropertyValue
-
-					if strings.EqualFold(jurisdiction, jv) {
-						return orgent, nil
-					} else if country != "" && strings.EqualFold(country, jv) {
-						return orgent, nil
-					} else if parts := strings.Split(jv, "-"); len(parts) == 2 && strings.EqualFold(jurisdiction, parts[0]) {
-						return orgent, nil
-					} else if len(parts) == 2 && strings.EqualFold(country, parts[0]) {
+					// each US state numbers its own companies: the country
+					// alone is not enough without the name
+					same := strings.EqualFold(jurisdiction, jc.PropertyValue)
+					if !same && country(jurisdiction) == country(jc.PropertyValue) {
+						same = sameName(orgent)
+					}
+					if same && accept(orgent) {
 						return orgent, nil
 					}
 				}

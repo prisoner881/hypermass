@@ -19,7 +19,7 @@ anything else; section 10 is a checklist for taking over.
 3. `docs/CHANGELOG.md` when you need the history of a change.
 4. `docs/MAINTAINERS.md` for file-level detail and incident write-ups.
 
-State as of **2026-12-31**, at release `hypermass-v1.2.7`. Things move
+State as of **2026-12-31**, at release `hypermass-v1.2.8`. Things move
 quickly here (six pull requests can land in an evening), so check the
 branch head, tags and open pull requests against GitHub first.
 
@@ -32,12 +32,12 @@ branch head, tags and open pull requests against GitHub first.
 | Project | Hypermass, a fork of OWASP Amass v5 (upstream v5.1.1, `79299dce`) for authorized external attack-surface enumeration at FortifyData |
 | Repository | `github.com/prisoner881/hypermass`, **public** |
 | Active branch | `hypermass-1.2`, also GitHub's default branch; new work lands here by PR |
-| Latest release | `hypermass-v1.2.7`, an annotated tag on the merge of PR #67, 2026-12-31: 1.2.6 plus the fix of an engine crash in the ipverse plugin |
+| Latest release | `hypermass-v1.2.8`, an annotated tag on the merge of PR #68, 2026-12-31: 1.2.7 plus the fix that keeps unrelated companies apart |
 | Previous branch | `hypermass-1.1` at `f4e002e3` (PR #32), untouched since 2026-11-05 |
 | Frozen branch | `service-detection` at `176be5e5`; never commit to it |
-| Earlier releases | `hypermass-v1.2.6` (12-31), `v1.2.5` (12-30), `v1.2.4` and `v1.2.3` (12-29), `v1.2.2` and `v1.2.1` (12-28), `v1.2.0` (12-03), all on `hypermass-1.2`; `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2. Only 1.0 and 1.2.0 have a GitHub release page; 1.2.1 to 1.2.7 are tags only |
+| Earlier releases | `hypermass-v1.2.7` and `v1.2.6` (12-31), `v1.2.5` (12-30), `v1.2.4` and `v1.2.3` (12-29), `v1.2.2` and `v1.2.1` (12-28), `v1.2.0` (12-03), all on `hypermass-1.2`; `hypermass-v1.0.0` (`5041be70`). 1.1 was never tagged; its changes are in 1.2. Only 1.0 and 1.2.0 have a GitHub release page; 1.2.1 to 1.2.8 are tags only |
 | Open pull requests | none at the time of writing, apart from the one that carries this update |
-| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.7` to stay on the release). The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
+| Build in use | the operator's `compose.yaml` builds `engine` and `enum` from the branch `#hypermass-1.2`, so each rebuild takes the newest merged code (pin `#hypermass-v1.2.8` to stay on the release). The operator wants `~/hypermass` and this build kept equal to the branch: update both after every merge, never during an enumeration |
 | Toolchain | Go 1.26.12 in the `Dockerfile` and CI; `go.mod` says 1.26.0, which is only the minimum |
 | Last verified runs | 41 live enumerations on the 1.2.4 code and 8 on the code just before PR #52, all ended with exit code 0 and without a panic (section 6). The session-end sweep's 90 s limit was still hit on 2 of 61 sweeps; fixed by PR #55 |
 
@@ -299,6 +299,7 @@ enumerations.
 
 | PR | Release | What | Live |
 |---|---|---|---|
+| #68 | 1.2.8 | Organizations are matched by identity instead of alike names | Two enumerations on a branch build ended with exit code 0 and without a panic (9 and 13 minutes), with a dozen more running; the mixed organization that led to this got nothing more. A replay of 342 GLEIF records shows the difference: 53 mixed organizations on the old code, none on the new |
 | #67 | 1.2.7 | ipverse: a lock for the list of filled ASes; two handlers writing it at once had ended an engine | Three enumerations on a branch build ended with exit code 0 and without a panic (11 to about 45 minutes, 127 to 569 FQDNs); the crash itself is shown by the test, which ends the old code with the same fatal error |
 | #66 | 1.2.6 | SiteDossier: a session stops asking after 10 minutes or two lookups in a row without an answer | Two enumerations that had been almost idle after about 2.5 hours ended in 14 minutes each when started again, exit code 0, same number of FQDNs and addresses |
 | #58–#63 | 1.2.5 | Many enumerations side by side: one backlog count per session, BGP.Tools without its 5 s wait, organizations stored side by side, rolled back writes sent again, a patient start, a deadline per DNS record | See "The 1.2.5 build" below |

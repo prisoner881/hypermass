@@ -21,30 +21,90 @@ import (
 	oamorg "github.com/owasp-amass/open-asset-model/org"
 )
 
+// orgEntityToLEI returns the LEI identifier of an organization. Several
+// companies may have been stored as one organization, which then has several
+// LEIs: only the one whose record carries the organization's own name is its
+// LEI, and if there is none, neither is returned.
 func (g *gleif) orgEntityToLEI(e *et.Event, orgent *dbt.Entity) *dbt.Entity {
-	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
-	defer cancel()
+	o, ok := orgent.Asset.(*oamorg.Organization)
+	if !ok {
+		return nil
+	}
+	leis := g.orgLEIs(e, orgent)
+	if len(leis) == 0 {
+		return nil
+	} else if len(leis) == 1 {
+		return leis[0]
+	}
 
-	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil {
-		for _, edge := range edges {
-			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*oamgen.Identifier); ok && id.Type == oamgen.LEICode {
-					return a
-				}
-			}
+	for _, a := range leis {
+		rec, err := GLEIFGetLEIRecord(e.Session.Ctx(), a.Asset.(*oamgen.Identifier).ID)
+		if err == nil && recordHasName(rec, o.Name) {
+			return a
 		}
 	}
 	return nil
 }
 
-func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEIRecord, conf int) {
+func (g *gleif) orgLEIs(e *et.Event, orgent *dbt.Entity) []*dbt.Entity {
+	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
+	defer cancel()
+
+	var leis []*dbt.Entity
+	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, time.Time{}, "id"); err == nil {
+		for _, edge := range edges {
+			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
+				if id, ok := a.Asset.(*oamgen.Identifier); ok && id.Type == oamgen.LEICode {
+					leis = append(leis, a)
+				}
+			}
+		}
+	}
+	return leis
+}
+
+func recordHasName(rec *LEIRecord, name string) bool {
+	if org.SameName(rec.Attributes.Entity.LegalName.Name, name) {
+		return true
+	}
+	for _, other := range rec.Attributes.Entity.OtherNames {
+		if org.SameName(other.Name, name) {
+			return true
+		}
+	}
+	for _, other := range rec.Attributes.Entity.TransliteratedOtherNames {
+		if org.SameName(other.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// orgByLEI returns the stored organization that the LEI belongs to, and not
+// one that merely collected it.
+func (g *gleif) orgByLEI(e *et.Event, lei string) (*dbt.Entity, error) {
+	return org.FindOrgByLEICode(e.Session, lei, g.source, func(orgent *dbt.Entity) bool {
+		if len(g.orgLEIs(e, orgent)) < 2 {
+			return true
+		}
+		own := g.orgEntityToLEI(e, orgent)
+		return own != nil && strings.EqualFold(own.Asset.(*oamgen.Identifier).ID, lei)
+	})
+}
+
+// updateOrgFromLEIRecord stores what the record says about the organization.
+// It reports false, and stores nothing, if the organization has another LEI.
+func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEIRecord, conf int) bool {
 	o := orgent.Asset.(*oamorg.Organization)
 
-	// check if the org entity already has a LEI identifier
-	if leient := g.orgEntityToLEI(e, orgent); leient != nil {
-		// check if the LEI identifier is the same as the one we are processing
-		if id, ok := leient.Asset.(*oamgen.Identifier); ok && id.ID != lei.ID {
-			return
+	if leis := g.orgLEIs(e, orgent); len(leis) > 0 {
+		own := g.orgEntityToLEI(e, orgent)
+		if own != nil && !strings.EqualFold(own.Asset.(*oamgen.Identifier).ID, lei.ID) {
+			return false
+		}
+		// a mixture of companies without its own LEI: the name decides
+		if own == nil && !recordHasName(lei, o.Name) {
+			return false
 		}
 	}
 
@@ -104,6 +164,7 @@ func (g *gleif) updateOrgFromLEIRecord(e *et.Event, orgent *dbt.Entity, lei *LEI
 		msg := fmt.Sprintf("failed to update the Organization asset for %s: %s", o.Name, err)
 		e.Session.Log().Error(msg, slog.Group("plugin", "name", g.name, "handler", g.name))
 	}
+	return true
 }
 
 func (g *gleif) addAddress(e *et.Event, orgent *dbt.Entity, rel oam.Relation, addr string, conf int) error {

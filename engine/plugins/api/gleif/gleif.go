@@ -161,7 +161,7 @@ func LocMatch(e *et.Event, orgent *dbt.Entity, rec *LEIRecord) bool {
 			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
 				if loc, ok := a.Asset.(*contact.Location); ok {
 					for _, p := range append([]LEIAddress{legal_addr, hq_addr}, rec.Attributes.Entity.OtherAddresses...) {
-						if loc.PostalCode == p.PostalCode {
+						if loc.PostalCode != "" && loc.PostalCode == p.PostalCode {
 							return true
 						}
 					}
@@ -187,7 +187,7 @@ func LocMatch(e *et.Event, orgent *dbt.Entity, rec *LEIRecord) bool {
 				if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
 					if loc, ok := a.Asset.(*contact.Location); ok {
 						for _, p := range append([]LEIAddress{legal_addr, hq_addr}, rec.Attributes.Entity.OtherAddresses...) {
-							if loc.PostalCode == p.PostalCode {
+							if loc.PostalCode != "" && loc.PostalCode == p.PostalCode {
 								return true
 							}
 						}

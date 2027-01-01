@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.7`.
+`hypermass-v1.2.8`.
 
 ---
 
@@ -85,9 +85,10 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4`, `hypermass-v1.2.5`, `hypermass-v1.2.6` and `hypermass-v1.2.7`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4`, `hypermass-v1.2.5`, `hypermass-v1.2.6`, `hypermass-v1.2.7` and `hypermass-v1.2.8`. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.8` | Release 1.2.8 tag, on the merge of PR #68 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.7` | Release 1.2.7 tag, on the merge of PR #67 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.6` | Release 1.2.6 tag, on the merge of PR #66 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.5` | Release 1.2.5 tag, on the merge of PR #64 in `hypermass-1.2` (2026-12-30). |
@@ -131,6 +132,7 @@ What each release added, in one line each (details in `CHANGELOG.md`):
 - **1.2.6 (Dec 31):** SiteDossier no longer holds up a whole scan.
 - **1.2.7 (Dec 31):** the ipverse plugin no longer crashes the engine when
   several ASes are handled at the same moment.
+- **1.2.8 (Dec 31):** companies with alike names are no longer stored as one.
 
 ### 1.4 People and roles
 
@@ -1009,7 +1011,8 @@ why they are acceptable under the "no static lists" policy (section 12).
   follow only organization, id, subsidiary, registration and contact
   edges, at most 10 hops, 256 nodes, 32 same-name organizations, 2 s per
   walk; an aborted walk means "no match" (a duplicate organization rather
-  than an unbounded merge). Shared addresses are never merge evidence.
+  than an unbounded merge). Shared addresses are never merge evidence,
+  and neither are alike names: see MAINTAINERS 4.18 for what is.
   The global lock is held only for the final check and create.
 
 ### 7.10 FQDN OSINT bypass gate (`engine/registry/osint_bypass.go`)

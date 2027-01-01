@@ -68,7 +68,7 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 				continue
 			}
 			if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, ok := a.Asset.(*oamorg.Organization); ok && ro.ownsLEI(e, a, ident) {
 					o = a
 					break
 				}
@@ -79,6 +79,10 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 	if o == nil {
 		return nil
 	}
+	if ro.mixed(e, o) {
+		// its stored parents and subsidiaries are those of several companies
+		return []*dbt.Entity{o}
+	}
 
 	var p *dbt.Entity
 	if edges, err := e.Session.DB().IncomingEdges(ctx, o, since, "subsidiary"); err == nil {
@@ -87,7 +91,7 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 				continue
 			}
 			if a, err := e.Session.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, ok := a.Asset.(*oamorg.Organization); ok && !ro.mixed(e, a) {
 					p = a
 					break
 				}
@@ -102,7 +106,7 @@ func (ro *relatedOrgs) lookup(e *et.Event, ident *dbt.Entity, since time.Time) [
 				continue
 			}
 			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
+				if _, ok := a.Asset.(*oamorg.Organization); ok && !ro.mixed(e, a) {
 					children = append(children, a)
 				}
 			}
@@ -155,7 +159,7 @@ func (ro *relatedOrgs) store(e *et.Event, ident *dbt.Entity, parent *LEIRecord, 
 	var orgs []*dbt.Entity
 	id := ident.Asset.(*oamgen.Identifier)
 
-	orgent, err := org.FindOrgByLEICode(e.Session, id.ID, ro.plugin.source)
+	orgent, err := ro.plugin.orgByLEI(e, id.ID)
 	if err != nil || orgent == nil {
 		return orgs
 	}
@@ -168,7 +172,7 @@ func (ro *relatedOrgs) store(e *et.Event, ident *dbt.Entity, parent *LEIRecord, 
 			RegistrationID: parent.Attributes.Entity.RegisteredAs,
 		}
 
-		if parentent, err := ro.getOrganization(e.Session, orgent, nil, parentorg, parent.ID); err == nil {
+		if parentent, err := ro.getOrganization(e, orgent, nil, parentorg, parent.ID); err == nil {
 			orgs = append(orgs, parentent)
 			ro.plugin.updateOrgFromLEIRecord(e, parentent, parent, ro.plugin.source.Confidence)
 			support.MarkAssetMonitored(e.Session, parentent, ro.plugin.source)
@@ -184,7 +188,7 @@ func (ro *relatedOrgs) store(e *et.Event, ident *dbt.Entity, parent *LEIRecord, 
 			RegistrationID: child.Attributes.Entity.RegisteredAs,
 		}
 
-		if childent, err := ro.getOrganization(e.Session, orgent,
+		if childent, err := ro.getOrganization(e, orgent,
 			&oamgen.SimpleRelation{Name: "subsidiary"}, childorg, child.ID); err == nil {
 			orgs = append(orgs, childent)
 			ro.plugin.updateOrgFromLEIRecord(e, childent, child, ro.plugin.source.Confidence)
@@ -195,14 +199,25 @@ func (ro *relatedOrgs) store(e *et.Event, ident *dbt.Entity, parent *LEIRecord, 
 	return orgs
 }
 
-func (ro *relatedOrgs) getOrganization(sess et.Session, ent *dbt.Entity, rel oam.Relation, o *oamorg.Organization, lei string) (*dbt.Entity, error) {
-	orgent, err := org.FindOrgByLEICode(sess, lei, ro.plugin.source)
+func (ro *relatedOrgs) getOrganization(e *et.Event, ent *dbt.Entity, rel oam.Relation, o *oamorg.Organization, lei string) (*dbt.Entity, error) {
+	orgent, err := ro.plugin.orgByLEI(e, lei)
 
 	if err != nil || orgent == nil {
-		orgent, err = org.CreateOrgAsset(sess, ent, rel, o, ro.plugin.source)
+		orgent, err = org.CreateOrgAssetWithLEI(e.Session, ent, rel, o, lei, ro.plugin.source)
 	}
 
 	return orgent, err
+}
+
+// mixed reports whether several companies were stored as this organization.
+func (ro *relatedOrgs) mixed(e *et.Event, orgent *dbt.Entity) bool {
+	return org.LoadIdentity(e.Session, orgent).Mixed()
+}
+
+// ownsLEI reports whether the LEI is the organization's own.
+func (ro *relatedOrgs) ownsLEI(e *et.Event, orgent, ident *dbt.Entity) bool {
+	own := ro.plugin.orgEntityToLEI(e, orgent)
+	return own != nil && own.ID == ident.ID
 }
 
 func (ro *relatedOrgs) process(e *et.Event, assets []*dbt.Entity) {

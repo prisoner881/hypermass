@@ -104,7 +104,7 @@ func TestExistsAndSharesLocEntitySharedAddress(t *testing.T) {
 		Province: "VA", PostalCode: "22314", Country: "US",
 	}, support.MaxRecordsPerLocation+5, "On behalf of kitche.co owner")
 	if got, err := existsAndSharesLocEntity(sess, proxyCR,
-		&oamorg.Organization{Name: "On behalf of kitche.co owner"}); err == nil {
+		newMatcher(sess, &oamorg.Organization{Name: "On behalf of kitche.co owner"}, "")); err == nil {
 		t.Fatalf("shared proxy address: want no merge, merged with %s", got.Asset.Key())
 	}
 
@@ -113,7 +113,7 @@ func TestExistsAndSharesLocEntitySharedAddress(t *testing.T) {
 		BuildingNumber: "5", StreetName: "gullhaug torg", City: "oslo",
 		PostalCode: "0484", Country: "NO",
 	}, 3, "Crayon AS")
-	got, err := existsAndSharesLocEntity(sess, officeCR, &oamorg.Organization{Name: "Crayon AS"})
+	got, err := existsAndSharesLocEntity(sess, officeCR, newMatcher(sess, &oamorg.Organization{Name: "Crayon AS"}, ""))
 	if err != nil || got == nil || got.ID != office.ID {
 		t.Fatalf("office address: want merge with Crayon AS, got %v, %v", got, err)
 	}

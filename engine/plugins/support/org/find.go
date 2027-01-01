@@ -7,6 +7,7 @@ package org
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/caffix/stringset"
@@ -39,55 +40,44 @@ var ancestorEdgeLabels = []string{
 	"technical_contact",
 }
 
-func dedupChecks(sess et.Session, obj *dbt.Entity, o *oamorg.Organization) *dbt.Entity {
-	var names []string
-
-	for _, name := range []string{o.Name, o.LegalName} {
-		if name != "" {
-			names = append(names, name)
-		}
-	}
-	if len(names) == 0 {
+func dedupChecks(sess et.Session, obj *dbt.Entity, m *matcher, o *oamorg.Organization) *dbt.Entity {
+	if len(m.names) == 0 {
 		return nil
 	}
 
 	switch obj.Asset.(type) {
 	case *oamcon.ContactRecord:
-		if org, found := nameExistsInContactRecord(sess, obj, names); found {
-			return org
-		}
-		if org, err := existsAndSharesLocEntity(sess, obj, o); err == nil {
-			return org
-		}
-		if org, err := existsAndSharesAncestorEntity(sess, obj, o); err == nil {
-			return org
-		}
-		if org, err := existsAndHasAncestorInSession(sess, o); err == nil {
+		if org, found := nameExistsInContactRecord(sess, obj, m); found {
 			return org
 		}
 	case *oamorg.Organization:
-		if org, found := nameRelatedToOrganization(sess, obj, names); found {
+		if org, found := nameRelatedToOrganization(sess, obj, m); found {
 			return org
 		}
-		if org, err := existsAndSharesLocEntity(sess, obj, o); err == nil {
+	default:
+		if org, found := nameExistsInSessionScope(sess, m, o); found {
 			return org
 		}
-		if org, err := existsAndSharesAncestorEntity(sess, obj, o); err == nil {
-			return org
-		}
-		if org, err := existsAndHasAncestorInSession(sess, o); err == nil {
-			return org
-		}
+		return nil
 	}
 
-	if org, found := nameExistsInSessionScope(sess, o); found {
+	if org, err := existsAndSharesLocEntity(sess, obj, m); err == nil {
+		return org
+	}
+	if org, err := existsAndSharesAncestorEntity(sess, obj, m, o); err == nil {
+		return org
+	}
+	if org, err := existsAndHasAncestorInSession(sess, m, o); err == nil {
+		return org
+	}
+	if org, found := nameExistsInSessionScope(sess, m, o); found {
 		return org
 	}
 
 	return nil
 }
 
-func nameExistsInContactRecord(sess et.Session, cr *dbt.Entity, names []string) (*dbt.Entity, bool) {
+func nameExistsInContactRecord(sess et.Session, cr *dbt.Entity, m *matcher) (*dbt.Entity, bool) {
 	if cr == nil {
 		return nil, false
 	}
@@ -98,10 +88,8 @@ func nameExistsInContactRecord(sess et.Session, cr *dbt.Entity, names []string) 
 	if edges, err := sess.DB().OutgoingEdges(ctx, cr, time.Time{}, "organization"); err == nil && len(edges) > 0 {
 		for _, edge := range edges {
 			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+				if _, ok := a.Asset.(*oamorg.Organization); ok && m.matches(a) {
+					return a, true
 				}
 			}
 		}
@@ -109,7 +97,7 @@ func nameExistsInContactRecord(sess et.Session, cr *dbt.Entity, names []string) 
 	return nil, false
 }
 
-func nameExistsInSessionScope(sess et.Session, o *oamorg.Organization) (*dbt.Entity, bool) {
+func nameExistsInSessionScope(sess et.Session, m *matcher, o *oamorg.Organization) (*dbt.Entity, bool) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 10*time.Second)
 	defer cancel()
 
@@ -121,7 +109,7 @@ func nameExistsInSessionScope(sess et.Session, o *oamorg.Organization) (*dbt.Ent
 	}
 
 	for _, ent := range ents {
-		if _, err := sess.Scope().IsAssociated(&et.Association{Submission: ent}); err == nil {
+		if _, err := sess.Scope().IsAssociated(&et.Association{Submission: ent}); err == nil && m.possible(ent) {
 			return ent, true
 		}
 	}
@@ -129,7 +117,7 @@ func nameExistsInSessionScope(sess et.Session, o *oamorg.Organization) (*dbt.Ent
 	return nil, false
 }
 
-func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, names []string) (*dbt.Entity, bool) {
+func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, m *matcher) (*dbt.Entity, bool) {
 	if orgent == nil {
 		return nil, false
 	}
@@ -140,10 +128,8 @@ func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, names []stri
 	if edges, err := sess.DB().IncomingEdges(ctx, orgent, time.Time{}, "subsidiary"); err == nil && len(edges) > 0 {
 		for _, edge := range edges {
 			if a, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+				if _, ok := a.Asset.(*oamorg.Organization); ok && m.matches(a) {
+					return a, true
 				}
 			}
 		}
@@ -151,10 +137,8 @@ func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, names []stri
 	if edges, err := sess.DB().OutgoingEdges(ctx, orgent, time.Time{}, "subsidiary"); err == nil && len(edges) > 0 {
 		for _, edge := range edges {
 			if a, err := sess.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if _, ok := a.Asset.(*oamorg.Organization); ok {
-					if _, _, found := NameMatch(sess, a, names); found {
-						return a, true
-					}
+				if _, ok := a.Asset.(*oamorg.Organization); ok && m.matches(a) {
+					return a, true
 				}
 			}
 		}
@@ -162,17 +146,10 @@ func nameRelatedToOrganization(sess et.Session, orgent *dbt.Entity, names []stri
 	return nil, false
 }
 
-func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organization) (*dbt.Entity, error) {
-	var names []string
+func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, m *matcher) (*dbt.Entity, error) {
 	var locs []*dbt.Entity
 
-	if o.Name != "" {
-		names = append(names, o.Name)
-	}
-	if o.LegalName != "" {
-		names = append(names, o.LegalName)
-	}
-	if len(names) == 0 {
+	if len(m.names) == 0 {
 		return nil, errors.New("zero names provided in the Organization")
 	}
 
@@ -226,7 +203,7 @@ func existsAndSharesLocEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organi
 	}
 
 	for _, orgent := range orgents {
-		if _, _, found := NameMatch(sess, orgent, names); found {
+		if m.matches(orgent) {
 			return orgent, nil
 		}
 	}
@@ -286,7 +263,7 @@ func matchingLocations(sess et.Session, locs []*dbt.Entity) []*dbt.Entity {
 	return newlocs
 }
 
-func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.Organization) (*dbt.Entity, error) {
+func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, m *matcher, o *oamorg.Organization) (*dbt.Entity, error) {
 	orgents, err := orgsWithSameNames(sess, []string{o.Name, o.LegalName})
 	if err != nil {
 		return nil, err
@@ -300,6 +277,7 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 			"n", len(orgents), "name", o.Name)
 		return nil, errors.New("too many same-name orgs")
 	}
+	orgents = slices.DeleteFunc(orgents, func(ent *dbt.Entity) bool { return !m.possible(ent) })
 
 	ctx, cancel := context.WithTimeout(sess.Ctx(), ancestorTimeout)
 	defer cancel()
@@ -337,7 +315,7 @@ func existsAndSharesAncestorEntity(sess et.Session, obj *dbt.Entity, o *oamorg.O
 	return nil, errors.New("no matching org found")
 }
 
-func existsAndHasAncestorInSession(sess et.Session, o *oamorg.Organization) (*dbt.Entity, error) {
+func existsAndHasAncestorInSession(sess et.Session, m *matcher, o *oamorg.Organization) (*dbt.Entity, error) {
 	orgents, err := orgsWithSameNames(sess, []string{o.Name, o.LegalName})
 	if err != nil {
 		return nil, err
@@ -351,6 +329,7 @@ func existsAndHasAncestorInSession(sess et.Session, o *oamorg.Organization) (*db
 			"n", len(orgents), "name", o.Name)
 		return nil, errors.New("too many same-name orgs")
 	}
+	orgents = slices.DeleteFunc(orgents, func(ent *dbt.Entity) bool { return !m.possible(ent) })
 
 	ctx, cancel := context.WithTimeout(sess.Ctx(), ancestorTimeout)
 	defer cancel()
