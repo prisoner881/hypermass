@@ -15,6 +15,7 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamorg "github.com/owasp-amass/open-asset-model/org"
 	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
@@ -116,6 +117,9 @@ func init() {
 		}
 		if _, ok := ent.Asset.(*oamreg.DomainRecord); ok {
 			return DeclineRegistrarAsRegistrant(sess, ent, "Scope-Association")
+		}
+		if _, ok := ent.Asset.(*oamorg.Organization); ok {
+			return SkipRoleOrganization(sess, ent, "Scope-Association")
 		}
 		return false
 	}

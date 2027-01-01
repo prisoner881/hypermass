@@ -62,9 +62,7 @@ func init() {
 		"n a", "na", "none", "null", "nil", "nothing", "unknown", "not applicable",
 		"not available", "not provided", "none provided", "not specified", "unspecified",
 		"undisclosed", "empty", "blank", "no company", "no organization", "no organisation",
-		"no org", "no name", "noname", "anonymous", "ano nymous",
-		// stands in for the customers of a brand-protection registrar
-		"dnstination", "dnstination inc", "test", "x", "xx", "xxx",
+		"no org", "no name", "noname", "anonymous", "ano nymous", "test", "x", "xx", "xxx",
 		// individuals rather than organizations
 		"private person", "private individual", "private registrant", "private",
 		"privat", "privatperson", "privatperson ohne firma", "particulier", "particular",
@@ -128,16 +126,42 @@ func IsRoleName(name string) bool {
 	return head
 }
 
+// standIns are parts of the names that privacy services, brand-protection
+// registrars and local trustees leave in a registration instead of their
+// customer's. The registrar contact usually gives them away
+// (DeclineRegistrarAsRegistrant), but several registries publish none.
+var standIns = []string{
+	"privacy", "redacted", "withheld", "not disclosed", "data protected", "statutory masking",
+	"identity protect", "whois", "domains by proxy", "proxy service", "private registration",
+	"registration private", "domain protection services", "trustee service", "on behalf of",
+	"dnstination", "markmonitor", "csc japan", "csc corporate domains", "csc digital brand",
+	"cscglobal", "corporation service company", "com laude", "nom-iq", "safenames",
+	"iadvantage", "registry escrow",
+}
+
+// IsRegistrationStandIn reports whether a registrant's name is that of a
+// service registering domains for customers it does not name.
+func IsRegistrationStandIn(name string) bool {
+	n := strings.ToLower(name)
+	for _, s := range standIns {
+		if strings.Contains(n, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsRoleOrganization reports whether the Organization is named after a role
-// or a placeholder (IsGenericName) rather than an organization.
+// or a placeholder (IsGenericName), or is a registration service standing in
+// for its customers, and so links unrelated registrants.
 func IsRoleOrganization(o *oamorg.Organization) bool {
 	if o == nil {
 		return false
 	}
 	if o.Name != "" {
-		return IsGenericName(o.Name)
+		return IsGenericName(o.Name) || IsRegistrationStandIn(o.Name)
 	}
-	return IsGenericName(o.LegalName)
+	return IsGenericName(o.LegalName) || IsRegistrationStandIn(o.LegalName)
 }
 
 // session ID + organization entity ID, so each session logs a skipped
@@ -158,7 +182,7 @@ func SkipRoleOrganization(sess et.Session, ent *dbt.Entity, plugin string) bool 
 
 	key := sess.ID().String() + "|" + ent.ID
 	if _, logged := roleOrgsLogged.LoadOrStore(key, struct{}{}); !logged {
-		sess.Log().Info("skipping organization: a role or placeholder name, not an organization",
+		sess.Log().Info("skipping organization: a role, placeholder or registration service, not the registrant",
 			"organization", o.Name, slog.Group("plugin", "name", plugin))
 	}
 	return true

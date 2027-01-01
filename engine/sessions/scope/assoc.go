@@ -28,7 +28,8 @@ import (
 
 // SkipAssociationEvidence, when set, reports whether an asset must not
 // serve as evidence of association (a certificate that merges unrelated
-// certificates, a domain registered by its registrar's stand-in). The plugins' support package sets it: this
+// certificates, a domain registered by its registrar, an organization
+// that registers domains for others). The plugins' support package sets it: this
 // package cannot import that one.
 var SkipAssociationEvidence func(sess et.Session, ent *dbt.Entity) bool
 
@@ -89,6 +90,9 @@ func (s *Scope) checkRelatedAssetsforAssoc(req *et.Association, assocs []*dbt.En
 			// a shared street address does not associate a domain or an
 			// organization with the target
 			if atype == oam.Location && req.Submission.Asset.AssetType() != oam.Location {
+				continue
+			}
+			if atype == oam.Organization && SkipAssociationEvidence != nil && SkipAssociationEvidence(s.Session, asset) {
 				continue
 			}
 			rconf := s.confidence(atype, atype)

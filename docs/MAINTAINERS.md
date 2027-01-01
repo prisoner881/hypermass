@@ -2539,8 +2539,10 @@ of 616 scans had added, 67 were later judged to be the target's.
   same word, so the registrar stands in for a customer it does not name.
   Such a record neither admits its domain nor expands its registrant, and
   is no evidence for association. A registrar's own domains look the same
-  and have to be seeds. Stand-ins under another name are non-names
-  (`role_names.go`).
+  and have to be seeds. Registries that publish no registrar contact, and
+  services under another name, are covered by the short list `standIns`
+  (`support/role_names.go`, `IsRegistrationStandIn`): such an organization
+  is skipped like a role name.
 - **A street address** adds no domain and no organization.
 Tests: `horizontals/conservative_scope_test.go`, every case through all
 four ways in (organization, location, record, FQDN).

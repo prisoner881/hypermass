@@ -49,8 +49,8 @@ targets took in unrelated companies through a registrar that registers
 domains in its own name for customers, or through a shared address.
 - **Only the registrant counts**, no longer the registrar, administrative,
   technical or billing contact.
-- **A registrar standing in as the registrant** is no evidence, and neither
-  is its name in scope.
+- **A registrar standing in as the registrant**, or a privacy or trustee
+  service, is no evidence, and neither is its name in scope.
 - **A shared street address** no longer adds a domain or an organization.
   Netblocks and autonomous systems are treated as before.
 

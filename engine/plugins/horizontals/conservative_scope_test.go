@@ -52,6 +52,8 @@ func TestOnlyTheRegistrantAddsADomain(t *testing.T) {
 		{"technical contact", target, "technical_contact", target, "", false},
 		{"the target is the registrar", registrar, "registrant_contact", "Initech Ltd", "", false},
 		{"the registrar stands in", "Globex Japan KK", "registrant_contact", "Globex Japan KK", "", false},
+		{"a stand-in, registrar not published", "CSC Japan KK", "registrant_contact", "CSC Japan KK", "", false},
+		{"a privacy service", "Redacted for Privacy", "registrant_contact", "Redacted for Privacy", "", false},
 		{"same address", target, "registrant_contact", "Initech Ltd", address, false},
 	} {
 		for _, way := range []string{"organization", "location", "record", "fqdn"} {
@@ -111,7 +113,9 @@ func TestOnlyTheRegistrantAddsADomain(t *testing.T) {
 						edge("location", cr, loc(street))
 					}
 				}
-				contact("registrar_contact", registrar, "")
+				if c.name != "a stand-in, registrar not published" {
+					contact("registrar_contact", registrar, "")
+				}
 				contact(c.label, c.organization, c.address)
 
 				known, place := org(c.inScope), loc(address)
@@ -123,10 +127,10 @@ func TestOnlyTheRegistrantAddsADomain(t *testing.T) {
 				switch way {
 				case "organization":
 					ev.Entity = known
-					(&horOrg{name: "org", plugin: h}).processInScope(ev)
+					_ = (&horOrg{name: "org", plugin: h}).check(ev)
 				case "location":
 					ev.Entity = place
-					(&horLocation{name: "loc", plugin: h}).processInScope(ev)
+					_ = (&horLocation{name: "loc", plugin: h}).check(ev)
 				case "record":
 					ev.Entity = rec
 					_ = (&horRegRec{name: "rec", plugin: h}).check(ev)
