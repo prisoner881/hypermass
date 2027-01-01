@@ -274,6 +274,25 @@ DROP INDEX CONCURRENTLY IF EXISTS public.idx_url_created_at;
 DROP INDEX CONCURRENTLY IF EXISTS public.idx_url_scheme;
 DROP INDEX CONCURRENTLY IF EXISTS public.idx_url_updated_at_id_desc;
 
+-- ----------------------------------------------------------------------------
+-- 6. Vacuum of the large tables
+-- ----------------------------------------------------------------------------
+-- PostgreSQL's default waits until 20% of a table has changed, which is too
+-- late for these tables. Much less than 2% has them vacuumed all day: each
+-- vacuum reads all indexes of the table, however few rows changed.
+ALTER TABLE public.edge       SET (autovacuum_vacuum_scale_factor = 0.02);
+ALTER TABLE public.edge_tag   SET (autovacuum_vacuum_scale_factor = 0.02);
+ALTER TABLE public.entity     SET (autovacuum_vacuum_scale_factor = 0.02);
+ALTER TABLE public.entity_tag SET (autovacuum_vacuum_scale_factor = 0.02);
+ALTER TABLE public.fqdn       SET (autovacuum_vacuum_scale_factor = 0.02);
+ALTER TABLE public.ipaddress  SET (autovacuum_vacuum_scale_factor = 0.02);
+
+-- Server settings that belong to it, for whoever runs the server (both need a
+-- restart of PostgreSQL):
+--   wal_buffers = 64MB
+--   huge_pages = try, with enough huge pages reserved on the host:
+--   vm.nr_hugepages >= "SHOW shared_memory_size_in_huge_pages"
+
 -- ============================================================================
 -- Undo (asset-db's original state; remove the "-- " and run without -1)
 -- ============================================================================
@@ -283,6 +302,7 @@ DROP INDEX CONCURRENTLY IF EXISTS public.idx_url_updated_at_id_desc;
 -- CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_edge_to ON public.edge (to_entity_id, etype_id, from_entity_id);
 -- CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_entity_tag_entity_id ON public.entity_tag (entity_id);
 -- CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_edge_tag_edge_id ON public.edge_tag (edge_id);
+-- ALTER TABLE public.edge RESET (autovacuum_vacuum_scale_factor);  -- and the other five tables
 -- DROP INDEX CONCURRENTLY IF EXISTS public.idx_edge_from_label;
 -- DROP INDEX CONCURRENTLY IF EXISTS public.idx_edge_to_label;
 -- and the original functions, with CREATE OR REPLACE, from asset-db (v0.24.4),
