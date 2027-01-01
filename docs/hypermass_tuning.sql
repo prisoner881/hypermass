@@ -293,6 +293,67 @@ ALTER TABLE public.ipaddress  SET (autovacuum_vacuum_scale_factor = 0.02);
 --   huge_pages = try, with enough huge pages reserved on the host:
 --   vm.nr_hugepages >= "SHOW shared_memory_size_in_huge_pages"
 
+-- ---------------------------------------------------------------------------
+-- 7. Names that differ only in upper and lower case
+-- ---------------------------------------------------------------------------
+-- entity.natural_key is stored in lower case and is unique; identifier.id_value
+-- is unique with its case. "ACME INC." after "Acme Inc." got its own identifier
+-- row, whose entity then broke the unique constraint: the whole write failed and
+-- the organization's name was lost. The stored spelling is now used.
+CREATE OR REPLACE FUNCTION public.identifier_upsert_entity_json(_rec jsonb)
+ RETURNS bigint
+ LANGUAGE plpgsql
+AS $fn$
+DECLARE
+    v_row       bigint;
+    v_unique_id text;
+    v_stored    text;
+    v_value     text;
+BEGIN
+    v_unique_id := NULLIF(_rec->>'unique_id', '');
+
+    -- 0) The entity key ignores upper and lower case, the identifier table does
+    --    not: "ACME Inc." after "Acme Inc." was refused and lost. Use the stored spelling.
+    SELECT i.unique_id, i.id_value INTO v_stored, v_value
+    FROM public.entity e
+    JOIN public.entity_type_lu t ON t.id = e.etype_id AND t.name = 'identifier'
+    JOIN public.identifier i ON i.id = e.row_id
+    WHERE e.natural_key = lower(v_unique_id)::citext;
+    IF v_stored IS NOT NULL AND v_stored <> v_unique_id THEN
+        v_unique_id := v_stored;
+        _rec := _rec || jsonb_build_object('unique_id', v_stored, 'id', v_value);
+    END IF;
+
+    -- 1) Upsert into identifier by unique_id.
+    v_row := public.identifier_upsert_json(_rec);
+
+    -- 2) Upsert into entity via the generic helper.
+    RETURN public.entity_upsert(
+        _etype_name  := 'identifier'::citext,
+        _natural_key := v_unique_id::citext,
+        _table_name  := 'public.identifier'::citext,
+        _row_id      := v_row
+    );
+END
+$fn$;
+
+-- ---------------------------------------------------------------------------
+-- 8. Date and tag-name indexes that made every refresh expensive
+-- ---------------------------------------------------------------------------
+-- About 97% of Hypermass's writes only refresh updated_at. While any index holds
+-- updated_at, Postgres must add an entry to every index of the table each time.
+-- Without these it changes the row alone (live: 77-93% of the updates), and
+-- writes half to two thirds less log. Tags are read by entity or edge, which the
+-- unique indexes of entity_tag and edge_tag serve. 76 GB on the live database.
+-- Queries of your own that search edges or tags by date alone become slow.
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_edge_tag_edge_updated;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_edge_tag_updated_at;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_edge_updated_at;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_entity_tag_entity_updated;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_entity_tag_property_name;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_entity_tag_property_name_value;
+DROP INDEX CONCURRENTLY IF EXISTS public.idx_entity_tag_updated_at;
+
 -- ============================================================================
 -- Undo (asset-db's original state; remove the "-- " and run without -1)
 -- ============================================================================
@@ -308,4 +369,12 @@ ALTER TABLE public.ipaddress  SET (autovacuum_vacuum_scale_factor = 0.02);
 -- and the original functions, with CREATE OR REPLACE, from asset-db (v0.24.4),
 -- migrations/postgres: edges_for_entity and entity_upsert in
 -- 002_graph_functions.sql, autonomoussystem_upsert in 005_autonomous_system.sql.
--- The indexes of section 5 are in the migration of their table.
+-- The indexes of section 5 are in the migration of their table, and so is the
+-- function of section 7 (identifier_upsert_entity_json). The indexes of section 8:
+--   CREATE INDEX CONCURRENTLY idx_edge_tag_edge_updated ON public.edge_tag USING btree (edge_id, updated_at DESC);
+--   CREATE INDEX CONCURRENTLY idx_edge_tag_updated_at ON public.edge_tag USING btree (updated_at);
+--   CREATE INDEX CONCURRENTLY idx_edge_updated_at ON public.edge USING btree (updated_at);
+--   CREATE INDEX CONCURRENTLY idx_entity_tag_entity_updated ON public.entity_tag USING btree (entity_id, updated_at DESC);
+--   CREATE INDEX CONCURRENTLY idx_entity_tag_property_name ON public.entity_tag USING btree (property_name);
+--   CREATE INDEX CONCURRENTLY idx_entity_tag_property_name_value ON public.entity_tag USING btree (property_name, property_value);
+--   CREATE INDEX CONCURRENTLY idx_entity_tag_updated_at ON public.entity_tag USING btree (updated_at);
