@@ -64,7 +64,7 @@ more companies. One organization had 12 LEIs, over 200 names and about 100
 The GLEIF records of eight real groups, 342 companies, were stored in an
 empty database: the old code made 214 organizations of them, 53 of them
 mixed; the new code makes 342, none mixed, and adds none the second time.
-What is stored already is not repaired (MAINTAINERS 4.15).
+What is stored already is not repaired (MAINTAINERS 4.18).
 
 ## Hypermass 1.2.7 (`hypermass-v1.2.7`, 2026-12-31)
 

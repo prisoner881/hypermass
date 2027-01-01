@@ -1023,6 +1023,32 @@ FQDN pipeline, position 23, exclusive, 5 instances, `HasSLDInScope`-gated.
   about 5 minutes of crt.sh time for 9 domains and 52 for 126 (calculated,
   not measured). Much of that overlaps with the slower steps after it.
 
+## 4.18 When two organizations are the same (`support/org/identity.go`, 1.2.8)
+
+Every source that stores an organization goes through `CreateOrgAsset`
+(or `CreateOrgAssetWithLEI`), which looks for a stored one first. A
+`matcher` decides:
+- `SameName` compares the words that tell companies apart. Countries and
+  generic words count as such, because "X Limited" and "X India Limited"
+  are two companies. It is not a similarity, and must not become one.
+- `possible` rejects a stored organization with another LEI or another
+  registration number. It applies to every way of finding one: by name,
+  legal name, number, address, ancestor and session.
+- `Identity.Mixed`: more than one LEI or registration number means several
+  companies were stored as one. Only the name it was created with counts
+  then. `gleif.orgEntityToLEI` asks GLEIF which of its LEIs is its own.
+
+The finders take the next organization when one is rejected. Returning the
+first one only would store the company again in every enumeration.
+
+A match that is missed makes a second record of a company; a wrong one puts
+another company's subsidiaries in front of the plugins. When in doubt, do
+not match.
+
+Records mixed before 1.2.8 stay as they are, with their wrong names and
+`subsidiary` edges. `gleif/related.go` does not follow stored edges to or
+from them.
+
 ---
 
 # Part 5 — Page-link provenance (`pagelinks.go`)
@@ -2256,7 +2282,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   written by two of them ends the whole engine, not one session. Run new
   plugins' tests with `-race`. Tag: `hypermass-v1.2.7`.
 - **Hypermass 1.2.8** is `hypermass-1.2` after PR #68 (2026-12-31): organizations
-  are matched by identity, not by alike names (4.15). Tag: `hypermass-v1.2.8`.
+  are matched by identity, not by alike names (4.18). Tag: `hypermass-v1.2.8`.
 
 ---
 
@@ -2411,7 +2437,7 @@ registrants) and blue.cl (grew into Salesforce Marketing Cloud):
   organizations: WHOIS and certificate storage no longer create them,
   horizontals neither admits nor walks them.
 - Organization dedup no longer merges organizations on a shared address,
-  nor on alike names (4.15).
+  nor on alike names (4.18).
 
 ### 13.4.4 Hosting is not ownership (PR #19)
 
