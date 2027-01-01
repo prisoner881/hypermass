@@ -62,7 +62,9 @@ func init() {
 		"n a", "na", "none", "null", "nil", "nothing", "unknown", "not applicable",
 		"not available", "not provided", "none provided", "not specified", "unspecified",
 		"undisclosed", "empty", "blank", "no company", "no organization", "no organisation",
-		"no org", "no name", "noname", "anonymous", "test", "x", "xx", "xxx",
+		"no org", "no name", "noname", "anonymous", "ano nymous",
+		// stands in for the customers of a brand-protection registrar
+		"dnstination", "dnstination inc", "test", "x", "xx", "xxx",
 		// individuals rather than organizations
 		"private person", "private individual", "private registrant", "private",
 		"privat", "privatperson", "privatperson ohne firma", "particulier", "particular",

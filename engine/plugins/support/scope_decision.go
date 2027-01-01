@@ -29,6 +29,7 @@ const (
 	VetoResolutionOnly    = "resolution only: an in-scope name resolving into a netblock does not make it the target's"
 	VetoForeignRegistrant = "registration names another organization"
 	VetoMergedCertificate = "merged certificate: unrelated certificates share this serial number"
+	VetoRegistrarProxy    = "the registrant is the domain's registrar: it stands in for an unnamed customer"
 	VetoSharedASN         = "shared infrastructure: the ASN announces too many netblocks"
 )
 

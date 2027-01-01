@@ -15,6 +15,7 @@ import (
 	dbt "github.com/owasp-amass/asset-db/types"
 	oamcert "github.com/owasp-amass/open-asset-model/certificate"
 	oamdns "github.com/owasp-amass/open-asset-model/dns"
+	oamreg "github.com/owasp-amass/open-asset-model/registration"
 )
 
 // The asset database keeps one TLS certificate per serial number. Serials
@@ -112,6 +113,9 @@ func init() {
 	scope.SkipAssociationEvidence = func(sess et.Session, ent *dbt.Entity) bool {
 		if _, ok := ent.Asset.(*oamcert.TLSCertificate); ok {
 			return DeclineMergedCertificate(sess, ent, "Scope-Association")
+		}
+		if _, ok := ent.Asset.(*oamreg.DomainRecord); ok {
+			return DeclineRegistrarAsRegistrant(sess, ent, "Scope-Association")
 		}
 		return false
 	}

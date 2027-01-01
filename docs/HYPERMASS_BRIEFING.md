@@ -41,7 +41,7 @@ Companion documents in `docs/`:
 Paths are relative to the repository root; `engine/plugins/` is omitted
 where the context is obvious (`support/portscan.go` means
 `engine/plugins/support/portscan.go`). State as of release
-`hypermass-v1.2.8`.
+`hypermass-v1.2.9`.
 
 ---
 
@@ -85,9 +85,10 @@ where the context is obvious (`support/portscan.go` means
 
 | Branch / tag | State |
 |---|---|
-| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4`, `hypermass-v1.2.5`, `hypermass-v1.2.6`, `hypermass-v1.2.7` and `hypermass-v1.2.8`. |
+| `hypermass-1.2` | **Active.** Branched from `hypermass-1.1` at `f4e002e3`; PRs from #33 on. GitHub's default branch, and what the operator's `compose.yaml` builds. Released as `hypermass-v1.2.0`, `hypermass-v1.2.1`, `hypermass-v1.2.2`, `hypermass-v1.2.3`, `hypermass-v1.2.4`, `hypermass-v1.2.5`, `hypermass-v1.2.6`, `hypermass-v1.2.7`, `hypermass-v1.2.8` and `hypermass-v1.2.9`. |
 | `hypermass-1.1` | Everything since 1.0, PRs #11–#32. Untagged. The base of 1.2. |
 | `service-detection` | **Frozen** at `176be5e5` (release 1.0 plus the MAINTAINERS upload). Never commit to it; check it is unchanged after every merge. |
+| `hypermass-v1.2.9` | Release 1.2.9 tag, on the merge of PR #69 in `hypermass-1.2` (2027-01-01). |
 | `hypermass-v1.2.8` | Release 1.2.8 tag, on the merge of PR #68 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.7` | Release 1.2.7 tag, on the merge of PR #67 in `hypermass-1.2` (2026-12-31). |
 | `hypermass-v1.2.6` | Release 1.2.6 tag, on the merge of PR #66 in `hypermass-1.2` (2026-12-31). |
@@ -133,6 +134,8 @@ What each release added, in one line each (details in `CHANGELOG.md`):
 - **1.2.7 (Dec 31):** the ipverse plugin no longer crashes the engine when
   several ASes are handled at the same moment.
 - **1.2.8 (Dec 31):** companies with alike names are no longer stored as one.
+- **1.2.9 (Jan 1):** a scan adds a domain to its scope only because of its
+  registrant, not its registrar, other contacts or a shared address.
 
 ### 1.4 People and roles
 
@@ -862,8 +865,8 @@ space.
 | 1 | Seeds (`scope.domains`, `ips`, `cidrs`, `asns`) | distance 0 | none; seeds exempt their own records from the foreign veto |
 | 2 | Names under an in-scope domain | by suffix | — |
 | 3 | Association (horizontals' FQDN/Organization/Location handlers, `Scope.IsAssociated`) | the associated asset | `-rigid` blocks; merged-certificate hook; role/placeholder and shared-address filters |
-| 4 | Registration records (horizontals, pos 10) | the record's domain, AS, or linked netblocks | foreign veto (not for domains); hosting ≠ ownership; shared-ASN cap; `-rigid` blocks |
-| 5 | Organization / Location walk | what each linked record registers | as 4; certificates: merged veto |
+| 4 | Registration records (horizontals, pos 10) | the record's domain, AS, or linked netblocks | foreign veto (not for domains); domains: registrant organization only, `VetoRegistrarProxy`; hosting ≠ ownership; shared-ASN cap; `-rigid` blocks |
+| 5 | Organization / Location walk | what each record registers that names it as the **registrant**; from a Location, netblocks and ASes only | as 4; certificates: merged veto |
 | 6 | TLS certificate handler | the CN's registered domain and organizations | merged veto; role filter |
 | 7 | Resolution into a small netblock ("ambient") | — | **declined** in `enforce` (`VetoResolutionOnly`) |
 | 8 | Ownership (RDAP contact email on a seed domain) | the netblock, **any size**; filled with `-active` | not subject to `scope_vetoes` |
@@ -991,6 +994,11 @@ why they are acceptable under the "no static lists" policy (section 12).
   record is queued as an FQDN (stock queued the record, so the domain
   never got subdomain OSINT); a certificate adds its CN's registered
   domain (stock added the host CN, which added nothing).
+- **Only the registrant counts (PR #69):** registrar, administrative,
+  technical and billing contacts add nothing, nor does a registrar that
+  registers a domain in its own name for a customer, nor (for domains and
+  organizations) a shared street address. Finding an organization's domains
+  is done before the scan; the engine adds only what is well founded.
 - **ASN fan-out:** an AS announcing more than 500 netblocks is shared
   infrastructure (`VetoSharedASN`; 16 was tried first and caught American
   Express and Bank of America); under the cap only IPv4 blocks of /20 or
