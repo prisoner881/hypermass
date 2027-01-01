@@ -62,7 +62,15 @@ func lockOrg(name string, o *oamorg.Organization) func() {
 	}
 }
 
+// CreateOrgAsset stores an organization, or finds it if it is already stored,
+// and links it to obj.
 func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamorg.Organization, src *et.Source) (*dbt.Entity, error) {
+	return CreateOrgAssetWithLEI(sess, obj, rel, o, "", src)
+}
+
+// CreateOrgAssetWithLEI is CreateOrgAsset for an organization whose LEI is
+// known: a stored organization with another LEI is not the same one.
+func CreateOrgAssetWithLEI(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamorg.Organization, lei string, src *et.Source) (*dbt.Entity, error) {
 	if o == nil || o.Name == "" {
 		return nil, errors.New("missing the organization name")
 	} else if src == nil {
@@ -76,22 +84,24 @@ func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamor
 	}
 
 	dName := o.Name
-	orgent := lookupOrgByClaims(sess, dName, o, src)
+	m := newMatcher(sess, o, lei)
+	orgent := lookupOrgByClaims(sess, dName, o, m, src)
 
 	o.Name = genNormName(o)
 	// Graph walk (may hit the shared DB). Do not hold the locks.
 	if orgent == nil && obj != nil {
-		orgent = dedupChecks(sess, obj, o)
+		orgent = dedupChecks(sess, obj, m, o)
 	}
 
 	// Only an organization that may have to be created needs the locks. They
 	// are held until its name claims are stored, by which others find it.
 	if orgent == nil {
 		defer lockOrg(dName, o)()
-		orgent = lookupOrgByClaims(sess, dName, o, src)
+		m.known = make(map[string]*Identity) // others may have stored more meanwhile
+		orgent = lookupOrgByClaims(sess, dName, o, m, src)
 	}
 	if orgent == nil {
-		if found, ok := nameExistsInSessionScope(sess, o); ok {
+		if found, ok := nameExistsInSessionScope(sess, m, o); ok {
 			orgent = found
 		}
 	}
@@ -144,23 +154,30 @@ func CreateOrgAsset(sess et.Session, obj *dbt.Entity, rel oam.Relation, o *oamor
 	return nil, errors.New("failed to discover or create the Organization asset")
 }
 
-func lookupOrgByClaims(sess et.Session, name string, o *oamorg.Organization, src *et.Source) *dbt.Entity {
+func lookupOrgByClaims(sess et.Session, name string, o *oamorg.Organization, m *matcher, src *et.Source) *dbt.Entity {
 	if name == "" {
 		name = o.Name
 	}
-	orgent, err := FindOrgByNameClaim(sess, name, src)
-	if err != nil && o.LegalName != "" {
-		orgent, _ = FindOrgByLegalNameClaim(sess, o.LegalName, src)
+	// the registration number says most, so it is asked first
+	if o.Jurisdiction != "" && o.RegistrationID != "" {
+		if orgent, err := FindOrgByJurisdictionAndRegistrationIDClaim(sess, o.Jurisdiction, o.RegistrationID, m.possible, m.sameName); err == nil {
+			return orgent
+		}
+	}
+	if orgent, err := FindOrgByNameClaim(sess, name, src, m.possible); err == nil {
+		return orgent
+	}
+	if o.LegalName != "" {
+		if orgent, err := FindOrgByLegalNameClaim(sess, o.LegalName, src, m.possible); err == nil {
+			return orgent
+		}
 	}
 	if o.Jurisdiction != "" {
-		if o.RegistrationID != "" {
-			orgent, _ = FindOrgByJurisdictionAndRegistrationIDClaim(sess, o.Jurisdiction, o.RegistrationID)
-		}
-		if orgent == nil {
-			orgent, _ = FindOrgByNormNameAndJurisdictionClaim(sess, genNormName(o), o.Jurisdiction)
+		if orgent, err := FindOrgByNormNameAndJurisdictionClaim(sess, genNormName(o), o.Jurisdiction, m.possible); err == nil {
+			return orgent
 		}
 	}
-	return orgent
+	return nil
 }
 
 func genNormName(o *oamorg.Organization) string {

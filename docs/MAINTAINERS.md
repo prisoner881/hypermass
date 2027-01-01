@@ -2255,6 +2255,8 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   registry runs up to `MaxInstances` handlers of a plugin at once, and a map
   written by two of them ends the whole engine, not one session. Run new
   plugins' tests with `-race`. Tag: `hypermass-v1.2.7`.
+- **Hypermass 1.2.8** is `hypermass-1.2` after PR #68 (2026-12-31): organizations
+  are matched by identity, not by alike names (4.15). Tag: `hypermass-v1.2.8`.
 
 ---
 
@@ -2408,7 +2410,8 @@ registrants) and blue.cl (grew into Salesforce Marketing Cloud):
   "Internet Widgits Pty Ltd", values with no letters or digits) are not
   organizations: WHOIS and certificate storage no longer create them,
   horizontals neither admits nor walks them.
-- Organization dedup no longer merges organizations on a shared address.
+- Organization dedup no longer merges organizations on a shared address,
+  nor on alike names (4.15).
 
 ### 13.4.4 Hosting is not ownership (PR #19)
 

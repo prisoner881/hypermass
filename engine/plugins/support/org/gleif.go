@@ -46,7 +46,9 @@ func CreateOrgLEICode(sess et.Session, orgent *dbt.Entity, lei string, src *et.S
 	return ident, nil
 }
 
-func FindOrgByLEICode(sess et.Session, lei string, src *et.Source) (*dbt.Entity, error) {
+// FindOrgByLEICode returns the first organization with the LEI that is
+// accepted.
+func FindOrgByLEICode(sess et.Session, lei string, src *et.Source, accept func(*dbt.Entity) bool) (*dbt.Entity, error) {
 	ctx, cancel := context.WithTimeout(sess.Ctx(), 30*time.Second)
 	defer cancel()
 
@@ -65,7 +67,7 @@ func FindOrgByLEICode(sess et.Session, lei string, src *et.Source) (*dbt.Entity,
 				continue
 			}
 			if o, err := sess.DB().FindEntityById(ctx, edge.FromEntity.ID); err == nil && o != nil {
-				if _, valid := o.Asset.(*oamorg.Organization); valid {
+				if _, valid := o.Asset.(*oamorg.Organization); valid && accept(o) {
 					return o, nil
 				}
 			}

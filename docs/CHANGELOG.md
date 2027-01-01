@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.7, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.8, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.8 | `hypermass-v1.2.8` on `hypermass-1.2` | 2026-12-31 | #68 |
 | 1.2.7 | `hypermass-v1.2.7` on `hypermass-1.2` | 2026-12-31 | #67 |
 | 1.2.6 | `hypermass-v1.2.6` on `hypermass-1.2` | 2026-12-31 | #65–#66 |
 | 1.2.5 | `hypermass-v1.2.5` on `hypermass-1.2` | 2026-12-30 | #53–#64 |
@@ -34,6 +35,36 @@ this file. It is rebuilt from the Git history and the pull requests:
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
 
 ---
+
+## Hypermass 1.2.8 (`hypermass-v1.2.8`, 2026-12-31)
+
+The annotated tag belongs on the merge commit of PR #68.
+
+**PR #68 (12-31) — unrelated companies are no longer stored as one organization.**
+Before an organization is stored, the engine looks for it among those it
+has. Two names counted as the same when they were 85% alike, generic words
+and legal forms included, so "Acme India Services Private Limited" was
+taken for "Umbrella Stark India Services Private Limited". The code is
+upstream's. In a database shared by many enumerations it snowballed: each
+wrong merge added a name, a registration number or an LEI that attracted
+more companies. One organization had 12 LEIs, over 200 names and about 100
+"parents".
+- **Names** have to be equal apart from case, accents, punctuation and the
+  legal form (`org.SameName`).
+- **Another LEI or registration number** means another company, whatever
+  the name. US registration numbers are compared per state.
+- **Organizations that are mixed already** (more than one LEI or
+  registration number) are found by the name they were created with only,
+  and lose their pull; the other companies get a record of their own.
+- **GLEIF:** an organization no longer gets a second LEI or the legal name
+  that goes with it. A longer legal name ("Wayne-Kent International Inc."
+  for "Wayne-Kent") is accepted only if the address agrees, for one record.
+  Two empty postal codes no longer count as the same address.
+
+The GLEIF records of eight real groups, 342 companies, were stored in an
+empty database: the old code made 214 organizations of them, 53 of them
+mixed; the new code makes 342, none mixed, and adds none the second time.
+What is stored already is not repaired (MAINTAINERS 4.15).
 
 ## Hypermass 1.2.7 (`hypermass-v1.2.7`, 2026-12-31)
 

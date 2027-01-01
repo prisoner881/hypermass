@@ -61,13 +61,17 @@ func (fc *fuzzyCompletions) lookup(e *et.Event, orgent *dbt.Entity, since time.T
 	ctx, cancel := context.WithTimeout(e.Session.Ctx(), 30*time.Second)
 	defer cancel()
 
+	own := fc.plugin.orgEntityToLEI(e, orgent)
+	if own == nil {
+		return nil
+	}
 	if edges, err := e.Session.DB().OutgoingEdges(ctx, orgent, since, "id"); err == nil {
 		for _, edge := range edges {
 			if tags, err := e.Session.DB().FindEdgeTags(ctx, edge, since, fc.plugin.source.Name); err != nil || len(tags) == 0 {
 				continue
 			}
 			if a, err := e.Session.DB().FindEntityById(ctx, edge.ToEntity.ID); err == nil && a != nil {
-				if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == oamgen.LEICode {
+				if id, ok := a.Asset.(*oamgen.Identifier); ok && id != nil && id.Type == oamgen.LEICode && a.ID == own.ID {
 					return a
 				}
 			}
@@ -132,8 +136,8 @@ func (fc *fuzzyCompletions) query(e *et.Event, orgent *dbt.Entity) (*dbt.Entity,
 		return nil, true
 	}
 
-	ident := fc.store(e, orgent, rec, conf)
-	return ident, ident != nil
+	ident, fits := fc.store(e, orgent, rec, conf)
+	return ident, ident != nil || !fits
 }
 
 // filterFuzzyCompletions picks the best-scoring LEI record among the
@@ -187,10 +191,6 @@ func filterFuzzyCompletions(e *et.Event, orgent *dbt.Entity, brand string, m map
 		}
 
 		for _, match := range partial {
-			if !strings.Contains(strings.ToLower(match), strings.ToLower(brand)) {
-				continue
-			}
-
 			sim := strutil.Similarity(o.Name, match, swg)
 			score := int(math.Round(sim * 30))
 
@@ -215,19 +215,65 @@ func filterFuzzyCompletions(e *et.Event, orgent *dbt.Entity, brand string, m map
 		}
 	}
 
+	if rec == nil {
+		var ffail []string
+		rec, ffail = longerNameAtSameAddress(e, orgent, brand, m)
+		failures = append(failures, ffail...)
+	}
 	return rec, failures
 }
 
-func (fc *fuzzyCompletions) store(e *et.Event, orgent *dbt.Entity, rec *LEIRecord, conf int) *dbt.Entity {
-	fc.plugin.updateOrgFromLEIRecord(e, orgent, rec, conf)
+// maxLongerNames bounds the records requested by longerNameAtSameAddress.
+const maxLongerNames = 10
+
+// longerNameAtSameAddress finds the record of an organization that is stored
+// under a shorter name than its legal one ("Wayne-Kent"). Subsidiaries are
+// named the same way, so the address has to agree, for one record only.
+func longerNameAtSameAddress(e *et.Event, orgent *dbt.Entity, brand string, m map[string]string) (*LEIRecord, []string) {
+	var failures []string
+	leis := make(map[string]struct{})
+	for name, lei := range m {
+		if org.ExtendsName(name, brand) {
+			leis[lei] = struct{}{}
+		}
+	}
+	if len(leis) > maxLongerNames {
+		return nil, nil
+	}
+
+	var found []*LEIRecord
+	for lei := range leis {
+		r, err := GLEIFGetLEIRecord(e.Session.Ctx(), lei)
+		if err != nil {
+			if !errors.Is(err, ErrGLEIFNotFound) {
+				failures = append(failures, err.Error())
+			}
+			continue
+		}
+		if LocMatch(e, orgent, r) {
+			found = append(found, r)
+		}
+	}
+	if len(found) != 1 || len(failures) > 0 {
+		return nil, failures
+	}
+	return found[0], nil
+}
+
+// store also reports whether the record fits the organization: one that has
+// another LEI does not get a second one.
+func (fc *fuzzyCompletions) store(e *et.Event, orgent *dbt.Entity, rec *LEIRecord, conf int) (*dbt.Entity, bool) {
+	if !fc.plugin.updateOrgFromLEIRecord(e, orgent, rec, conf) {
+		return nil, false
+	}
 
 	ident, err := fc.plugin.createLEIFromRecord(e, orgent, rec, conf)
 	if err != nil {
 		e.Session.Log().Error(err.Error(), slog.Group("plugin", "name", fc.plugin.name, "handler", fc.name))
-		return nil
+		return nil, true
 	}
 
-	return ident
+	return ident, true
 }
 
 func (fc *fuzzyCompletions) process(e *et.Event, orgent, ident *dbt.Entity) {
