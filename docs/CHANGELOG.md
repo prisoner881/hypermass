@@ -1,6 +1,6 @@
 # Hypermass Changelog
 
-Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.6, newest
+Every change from stock OWASP Amass v5.1.1 to Hypermass 1.2.7, newest
 release first, with what changed and why. `docs/HYPERMASS_BRIEFING.md`
 explains each feature as it works today (cited as "briefing §n");
 `docs/MAINTAINERS.md` has the file-level detail and long incident
@@ -21,6 +21,7 @@ this file. It is rebuilt from the Git history and the pull requests:
 
 | Release | Branch / tag | Dates | PRs |
 |---|---|---|---|
+| 1.2.7 | `hypermass-v1.2.7` on `hypermass-1.2` | 2026-12-31 | #67 |
 | 1.2.6 | `hypermass-v1.2.6` on `hypermass-1.2` | 2026-12-31 | #65–#66 |
 | 1.2.5 | `hypermass-v1.2.5` on `hypermass-1.2` | 2026-12-30 | #53–#64 |
 | 1.2.4 | `hypermass-v1.2.4` on `hypermass-1.2` | 2026-12-29 | #45–#52 |
@@ -33,6 +34,18 @@ this file. It is rebuilt from the Git history and the pull requests:
 | pre-release | `service-detection` up to `sd-freeze-2026-09-10` | 2026-08-21 → 09-21 | — |
 
 ---
+
+## Hypermass 1.2.7 (`hypermass-v1.2.7`, 2026-12-31)
+
+The annotated tag belongs on the merge commit of PR #67.
+
+**PR #67 (12-31) — a crash of the whole engine in the ipverse plugin.** The plugin
+remembers which ASes it has filled in a map. Several handlers of one
+plugin run at the same time, and two of them wrote the map at the same
+moment: `fatal error: concurrent map writes` in `ipverse.go`. Go cannot
+recover from that, so the engine ended and its `enum` client waited for
+hours. The map now has a lock. The new test starts 200 handlers at once; on
+the old code it ends with the same fatal error.
 
 ## Hypermass 1.2.6 (`hypermass-v1.2.6`, 2026-12-31)
 

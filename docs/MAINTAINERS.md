@@ -2224,7 +2224,7 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
 - **Building a release.** `compose.yaml` builds both images from the
   repository URL. Track the branch with
   `https://github.com/prisoner881/hypermass.git#hypermass-1.2`, or pin
-  a release with `#hypermass-v1.2.6`. Use the same ref for `enum` and
+  a release with `#hypermass-v1.2.7`. Use the same ref for `enum` and
   `engine`, and rebuild with `--no-cache` after changing it.
 - **What the rename did not change:** the module path, binary names
   (`/bin/enum`, `/bin/engine`, `ae_isready`), in-container paths
@@ -2250,6 +2250,11 @@ The first release is **Hypermass 1.0**, tag `hypermass-v1.0.0`
   #58 to #63, for many enumerations side by side. Tag: `hypermass-v1.2.5`.
 - **Hypermass 1.2.6** is `hypermass-1.2` after PR #66 (2026-12-31): the limit
   on SiteDossier per session (4.14). Tag: `hypermass-v1.2.6`.
+- **Hypermass 1.2.7** is `hypermass-1.2` after PR #67 (2026-12-31): a lock for
+  `ipverse.asns`. **A plugin's own maps and slices need a lock:** the
+  registry runs up to `MaxInstances` handlers of a plugin at once, and a map
+  written by two of them ends the whole engine, not one session. Run new
+  plugins' tests with `-race`. Tag: `hypermass-v1.2.7`.
 
 ---
 

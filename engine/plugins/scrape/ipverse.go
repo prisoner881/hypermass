@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/owasp-amass/amass/v5/engine/plugins/support"
@@ -27,7 +28,9 @@ type ipverse struct {
 	log    *slog.Logger
 	rlimit *rate.Limiter
 	source *et.Source
-	asns   map[int]struct{}
+	// ASes already filled; handlers for several ASes run at the same time
+	asnsLock sync.Mutex
+	asns     map[int]struct{}
 }
 
 func NewIPVerse() et.Plugin {
@@ -79,7 +82,7 @@ func (v *ipverse) check(e *et.Event) error {
 		return errors.New("failed to extract the AutonomousSystem asset")
 	}
 
-	if _, found := v.asns[as.Number]; found {
+	if v.filled(as.Number) {
 		return nil
 	}
 
@@ -87,12 +90,27 @@ func (v *ipverse) check(e *et.Event) error {
 	if rec == nil {
 		return nil
 	}
-	v.asns[as.Number] = struct{}{}
+	v.markFilled(as.Number)
 
 	for _, cidr := range append(rec.CIDRs.IPv4, rec.CIDRs.IPv6...) {
 		_ = support.AddNetblock(e.Session, cidr, as.Number, v.source)
 	}
 	return nil
+}
+
+func (v *ipverse) filled(asn int) bool {
+	v.asnsLock.Lock()
+	defer v.asnsLock.Unlock()
+
+	_, found := v.asns[asn]
+	return found
+}
+
+func (v *ipverse) markFilled(asn int) {
+	v.asnsLock.Lock()
+	defer v.asnsLock.Unlock()
+
+	v.asns[asn] = struct{}{}
 }
 
 type record struct {
