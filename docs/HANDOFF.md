@@ -299,7 +299,7 @@ enumerations.
 
 | PR | Release | What | Live |
 |---|---|---|---|
-| #68 | 1.2.8 | Organizations are matched by identity instead of alike names | LIVERESULT |
+| #68 | 1.2.8 | Organizations are matched by identity instead of alike names | Two enumerations on a branch build ended with exit code 0 and without a panic (9 and 13 minutes), with a dozen more running; the mixed organization that led to this got nothing more. A replay of 342 GLEIF records shows the difference: 53 mixed organizations on the old code, none on the new |
 | #67 | 1.2.7 | ipverse: a lock for the list of filled ASes; two handlers writing it at once had ended an engine | Three enumerations on a branch build ended with exit code 0 and without a panic (11 to about 45 minutes, 127 to 569 FQDNs); the crash itself is shown by the test, which ends the old code with the same fatal error |
 | #66 | 1.2.6 | SiteDossier: a session stops asking after 10 minutes or two lookups in a row without an answer | Two enumerations that had been almost idle after about 2.5 hours ended in 14 minutes each when started again, exit code 0, same number of FQDNs and addresses |
 | #58–#63 | 1.2.5 | Many enumerations side by side: one backlog count per session, BGP.Tools without its 5 s wait, organizations stored side by side, rolled back writes sent again, a patient start, a deadline per DNS record | See "The 1.2.5 build" below |
